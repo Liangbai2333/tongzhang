@@ -173,7 +173,7 @@ describe('B20 mobile UI defect fixes (#169: D-142-01, D-158-01, D-158-02)', () =
         <NotificationsSheet visible={true} userId={userId} onClose={() => undefined} />
       </QueryClientProvider>,
     );
-    expect(await screen.findByText(`${formatted} · 点击查看结算页`)).toBeOnTheScreen();
+    expect(await screen.findByText(formatted)).toBeOnTheScreen();
   });
 
   it('D-158-02: renders AI draft prefill notice title with single-line constraint', async () => {

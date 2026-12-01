@@ -488,7 +488,31 @@ describe('ledger pages with isolated API callbacks (no database/native claim)', 
     expect(screen.queryByRole('button', { name: '重置邀请码' })).toBeNull();
     expect(reset).not.toHaveBeenCalled();
   });
-  it('confirms member-panel reset, blocks duplicate writes and dismissal, and preserves the retry key after an unknown result', async () => {
+  it('refreshes members in place without closing, and leaves invite codes to the invite page', async () => {
+    await show(<LedgerDetailScreen />);
+    await userEvent.press(await screen.findByRole('button', { name: '查看成员 · 1 / 12' }));
+    expect(screen.queryByRole('button', { name: '重置邀请码' })).toBeNull();
+    get.mockResolvedValueOnce({
+      data: {
+        ...detail,
+        memberCount: 2,
+        members: [
+          ...detail.members,
+          {
+            ...detail.members[0]!,
+            id: ledgerId,
+            userId: ledgerId,
+            username: '小白',
+            role: 'MEMBER',
+          },
+        ],
+      },
+    });
+    await userEvent.press(screen.getByRole('button', { name: '刷新成员' }));
+    expect(await screen.findByText('小白')).toBeOnTheScreen();
+    expect(screen.getByText('小安（我）')).toBeOnTheScreen();
+  });
+  it('confirms invite-page reset, blocks duplicate writes and dismissal, and preserves the retry key after an unknown result', async () => {
     let reject!: (error: Error) => void;
     reset.mockImplementationOnce(
       () =>
@@ -496,20 +520,17 @@ describe('ledger pages with isolated API callbacks (no database/native claim)', 
           reject = fail;
         }),
     );
-    await show(<LedgerDetailScreen />);
-    await screen.findByRole('button', { name: '查看成员 · 1 / 12' });
-    await userEvent.press(screen.getByRole('button', { name: '查看成员 · 1 / 12' }));
+    await show(<InvitationScreen />);
+    await screen.findByLabelText('邀请码 ABC234');
     await userEvent.press(screen.getByRole('button', { name: '重置邀请码' }));
     expect(reset).not.toHaveBeenCalled();
     await userEvent.press(screen.getByRole('button', { name: '取消' }));
-    expect(screen.getByRole('button', { name: '邀请成员' })).toBeOnTheScreen();
+    await waitFor(() => expect(screen.queryByRole('header', { name: '重置邀请码？' })).toBeNull());
     await userEvent.press(screen.getByRole('button', { name: '重置邀请码' }));
     const confirm = screen.getByRole('button', { name: '确认重置' });
     await fireEvent.press(confirm);
     await fireEvent.press(confirm);
-    await fireEvent.press(screen.getByRole('button', { name: '关闭面板' }));
     expect(reset).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('header', { name: '重置邀请码？' })).toBeOnTheScreen();
     reject(new ApiError('REQUEST_TIMEOUT', '重置结果尚未确认'));
     await screen.findByText('重置结果尚未确认');
     await fireEvent.press(screen.getByLabelText('关闭面板遮罩', { includeHiddenElements: true }));
@@ -518,23 +539,18 @@ describe('ledger pages with isolated API callbacks (no database/native claim)', 
     await userEvent.press(screen.getByRole('button', { name: '重试重置' }));
     expect(reset.mock.calls[0]?.[1]).toEqual(reset.mock.calls[1]?.[1]);
     expect(reset.mock.calls[0]?.[0].params.ledgerId).toBe(ledgerId);
-    expect(router.push).toHaveBeenCalledWith({
-      pathname: '/ledgers/[ledgerId]/invitation',
-      params: { ledgerId },
-    });
   });
-  it('keeps member reset permission errors in the confirmation panel until explicitly cancelled', async () => {
+  it('keeps invite reset permission errors in the confirmation panel until explicitly cancelled', async () => {
     reset.mockRejectedValueOnce(new ApiError('FORBIDDEN', '仅创建者可重置邀请', 403));
-    await show(<LedgerDetailScreen />);
-    await screen.findByRole('button', { name: '查看成员 · 1 / 12' });
-    await userEvent.press(screen.getByRole('button', { name: '查看成员 · 1 / 12' }));
+    await show(<InvitationScreen />);
+    await screen.findByLabelText('邀请码 ABC234');
     await userEvent.press(screen.getByRole('button', { name: '重置邀请码' }));
     await userEvent.press(screen.getByRole('button', { name: '确认重置' }));
     await screen.findByText('仅创建者可重置邀请');
-    expect(router.push).not.toHaveBeenCalled();
+    expect(screen.getByRole('header', { name: '重置邀请码？' })).toBeOnTheScreen();
     expect(reset).toHaveBeenCalledTimes(1);
     await userEvent.press(screen.getByRole('button', { name: '取消' }));
-    expect(screen.getByText('小安（我）')).toBeOnTheScreen();
+    await waitFor(() => expect(screen.queryByRole('header', { name: '重置邀请码？' })).toBeNull());
   });
   it('validates invite format without a request', async () => {
     await show(<JoinLedgerScreen />);

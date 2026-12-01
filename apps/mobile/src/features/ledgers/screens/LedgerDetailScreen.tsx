@@ -312,8 +312,8 @@ function LedgerPage({ ledgerId }: { ledgerId: string }) {
             userId={user!.id}
             onClose={() => setMembers(false)}
             onInvite={invite}
+            refreshing={query.isFetching}
             onRefresh={() => {
-              setMembers(false);
               void query.refetch();
             }}
           />

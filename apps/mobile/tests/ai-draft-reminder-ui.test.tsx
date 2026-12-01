@@ -962,7 +962,7 @@ describe('B13 In-app notifications list, unreadOnly filter, mark read & deep lin
     expect(screen.getByText(/小安 提醒你处理待还转账 ¥60\.00/)).toBeOnTheScreen();
 
     // Switch to unreadOnly filter
-    await userEvent.press(screen.getByRole('button', { name: '仅看未读' }));
+    await userEvent.press(screen.getByRole('tab', { name: '仅看未读' }));
     await waitFor(() =>
       expect(profileApi.listNotifications).toHaveBeenCalledWith({
         params: {},

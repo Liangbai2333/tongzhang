@@ -18,6 +18,7 @@ import { invitationsApi } from '../api';
 import { invitationsKeys } from '../query-keys';
 import { useInvitationReset } from '../use-invitation-reset';
 import { ResetInvitationContent } from '../components/ResetInvitationContent';
+import { formatRegisteredAt } from '@/features/settlements/components/SettledTransferCard';
 
 export default function InvitationScreen() {
   const { ledgerId } = useLocalSearchParams<{ ledgerId: string }>();
@@ -201,9 +202,7 @@ export default function InvitationScreen() {
               <View style={[ui.grow, styles.noticeCopy]}>
                 <Text style={styles.noticeTitle}>邀请码有效期 7 天</Text>
                 <Text style={styles.noticeText}>请仅分享给参与此账本的朋友。</Text>
-                <Text style={ui.caption}>
-                  有效期至 {new Date(invitation.expiresAt).toLocaleString()}
-                </Text>
+                <Text style={ui.caption}>有效期至 {formatRegisteredAt(invitation.expiresAt)}</Text>
               </View>
             </View>
             <Button

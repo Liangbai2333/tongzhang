@@ -4,13 +4,15 @@ import { router } from 'expo-router';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import type { NotificationItem } from '@tongzhang/contracts';
 import { Button } from '@/components/Button';
-import { EmptyState, InlineError, RequestState } from '@/components/Feedback';
+import { InlineError, RequestState } from '@/components/Feedback';
+import { Icon } from '@/components/Icon';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { ui } from '@/components/Screen';
 import { Sheet } from '@/components/Sheet';
 import { Touch } from '@/components/Touch';
 import { yuan } from '@/features/ledgers/presentation';
 import { blocksContent } from '@/lib/use-online-query';
-import { colors } from '@/theme/tokens';
+import { colors, iconSize, radius, typeScale } from '@/theme/tokens';
 import { profileApi } from '../api';
 import {
   applyNotificationRead,
@@ -138,40 +140,11 @@ export function NotificationsSheet({ visible, userId, onClose }: NotificationsSh
     <Sheet
       visible={visible}
       title="站内提醒"
-      onClose={() => {
-        if (!markingLockRef.current && markingId === null) onClose();
-      }}
-    >
-      <View style={ui.between}>
-        <View style={s.filters}>
-          <Touch
-            accessibilityRole="button"
-            accessibilityState={{ selected: !unreadOnly }}
-            style={[s.filterPill, !unreadOnly && s.filterActive]}
-            disabled={markingId !== null}
-            onPress={() => {
-              setActionError(null);
-              setUnreadOnly(false);
-            }}
-          >
-            <Text style={[s.filterText, !unreadOnly && s.filterTextActive]}>全部</Text>
-          </Touch>
-          <Touch
-            accessibilityRole="button"
-            accessibilityState={{ selected: unreadOnly }}
-            style={[s.filterPill, unreadOnly && s.filterActive]}
-            disabled={markingId !== null}
-            onPress={() => {
-              setActionError(null);
-              setUnreadOnly(true);
-            }}
-          >
-            <Text style={[s.filterText, unreadOnly && s.filterTextActive]}>仅看未读</Text>
-          </Touch>
-        </View>
+      headerAction={
         <Touch
           accessibilityRole="button"
           accessibilityLabel="刷新提醒"
+          hitSlop={6}
           style={s.refresh}
           disabled={query.isFetching || markingId !== null}
           onPress={() => {
@@ -179,9 +152,25 @@ export function NotificationsSheet({ visible, userId, onClose }: NotificationsSh
             void query.refetch();
           }}
         >
-          <Text style={ui.caption}>刷新提醒</Text>
+          <Icon name="refresh" size={iconSize.inline} color={colors.muted} />
         </Touch>
-      </View>
+      }
+      onClose={() => {
+        if (!markingLockRef.current && markingId === null) onClose();
+      }}
+    >
+      <SegmentedControl
+        segments={[
+          { value: false, label: '全部' },
+          { value: true, label: '仅看未读' },
+        ]}
+        value={unreadOnly}
+        disabled={markingId !== null}
+        onChange={(next) => {
+          setActionError(null);
+          setUnreadOnly(next);
+        }}
+      />
       <InlineError message={actionError} />
       {loading ? (
         <RequestState loading title="正在读取站内提醒" description="请稍候。" />
@@ -199,10 +188,15 @@ export function NotificationsSheet({ visible, userId, onClose }: NotificationsSh
           />
         </View>
       ) : items.length === 0 ? (
-        <EmptyState
-          title={unreadOnly ? '暂无未读提醒' : '暂无站内提醒'}
-          description={unreadOnly ? '所有待还提醒都已查看。' : '收到待还催还提醒后会显示在这里。'}
-        />
+        <View style={s.empty}>
+          <View style={s.emptyIcon}>
+            <Icon name={unreadOnly ? 'checkCircle' : 'bell'} size={iconSize.control} />
+          </View>
+          <Text style={s.emptyTitle}>{unreadOnly ? '暂无未读提醒' : '暂无站内提醒'}</Text>
+          <Text style={s.emptyText}>
+            {unreadOnly ? '所有待还提醒都已查看。' : '有人提醒你还款时，会显示在这里。'}
+          </Text>
+        </View>
       ) : (
         <View style={s.list}>
           {items.map((item) => {
@@ -218,21 +212,26 @@ export function NotificationsSheet({ visible, userId, onClose }: NotificationsSh
                   void openNotification(item);
                 }}
               >
-                <View style={ui.between}>
-                  <Text numberOfLines={1} style={[ui.strong, ui.grow]}>
-                    {item.ledgerName}
-                  </Text>
-                  <Text style={[s.badge, unread ? s.badgeUnread : s.badgeRead]}>
-                    {markingId === item.id ? '处理中' : unread ? '未读' : '已读'}
-                  </Text>
+                <View style={[s.itemIcon, unread && s.itemIconUnread]}>
+                  <Icon name="bell" size={iconSize.inline} />
                 </View>
-                <Text style={ui.body}>
-                  {item.actorName} 提醒你处理待还转账 {yuan(item.amountCents)}
-                </Text>
-                {item.note && <Text style={ui.caption}>备注：{item.note}</Text>}
-                <Text style={ui.caption}>
-                  {formatNotificationTime(item.createdAt)} · 点击查看结算页
-                </Text>
+                <View style={ui.grow}>
+                  <View style={ui.between}>
+                    <Text numberOfLines={1} style={[ui.strong, ui.grow]}>
+                      {item.ledgerName}
+                    </Text>
+                    <Text style={s.time}>{formatNotificationTime(item.createdAt)}</Text>
+                  </View>
+                  <Text style={s.itemText}>
+                    {item.actorName} 提醒你处理待还转账 {yuan(item.amountCents)}
+                  </Text>
+                  {item.note && <Text style={ui.caption}>备注：{item.note}</Text>}
+                </View>
+                {markingId === item.id ? (
+                  <Text style={s.time}>处理中</Text>
+                ) : (
+                  unread && <View accessibilityLabel="未读" style={s.dot} />
+                )}
               </Touch>
             );
           })}
@@ -256,39 +255,47 @@ export function NotificationsSheet({ visible, userId, onClose }: NotificationsSh
 }
 
 const s = StyleSheet.create({
-  filters: { flexDirection: 'row', gap: 10 },
-  filterPill: {
-    minHeight: 36,
-    paddingHorizontal: 16,
-    borderRadius: 14,
-    backgroundColor: colors.background,
+  refresh: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: colors.background,
   },
-  filterActive: { backgroundColor: colors.primary },
-  filterText: { fontSize: 12, lineHeight: 17, color: colors.muted, fontWeight: '600' },
-  filterTextActive: { color: colors.text },
-  refresh: { minHeight: 36, paddingHorizontal: 10, justifyContent: 'center' },
   errorBox: { gap: 10 },
-  list: { gap: 10 },
+  empty: { alignItems: 'center', gap: 6, paddingVertical: 26 },
+  emptyIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primarySoft,
+    marginBottom: 4,
+  },
+  emptyTitle: { ...typeScale.body, fontWeight: '600', color: colors.text },
+  emptyText: { ...typeScale.caption, color: colors.muted },
+  list: { backgroundColor: colors.background, borderRadius: radius.lg, overflow: 'hidden' },
   item: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
     paddingHorizontal: 16,
     paddingVertical: 10,
-    gap: 4,
+    minHeight: 64,
   },
-  itemUnread: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
-  badge: {
-    fontSize: 12,
-    lineHeight: 17,
-    fontWeight: '700',
-    paddingHorizontal: 10,
-    paddingVertical: 2,
-    borderRadius: 8,
+  itemUnread: { backgroundColor: colors.primarySoft },
+  itemIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
   },
-  badgeUnread: { backgroundColor: colors.peach, color: colors.danger },
-  badgeRead: { backgroundColor: colors.background, color: colors.muted },
+  itemIconUnread: { backgroundColor: colors.primary },
+  itemText: { ...typeScale.body, color: colors.text },
+  time: { ...typeScale.caption, color: colors.muted },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.danger },
 });

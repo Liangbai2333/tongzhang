@@ -362,7 +362,7 @@ describe('B13/B14 notifications cross-check regressions (iOS & Android)', () => 
     });
 
     // Switch to unreadOnly filter -> excludes read items
-    await userEvent.press(screen.getByRole('button', { name: '仅看未读' }));
+    await userEvent.press(screen.getByRole('tab', { name: '仅看未读' }));
     await waitFor(() =>
       expect(profileApi.listNotifications).toHaveBeenNthCalledWith(4, {
         params: {},
@@ -521,7 +521,7 @@ describe('B13/B14 notifications cross-check regressions (iOS & Android)', () => 
       </QueryClientProvider>,
     );
 
-    await userEvent.press(await screen.findByRole('button', { name: '仅看未读' }));
+    await userEvent.press(await screen.findByRole('tab', { name: '仅看未读' }));
     expect(await screen.findByText('账号A未读提醒')).toBeOnTheScreen();
 
     // Trigger A34 for userA while in-flight, then switch userId to userB
