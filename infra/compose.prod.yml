@@ -18,6 +18,7 @@ x-server: &server
     AI_DRAFT_API_KEY: ${AI_DRAFT_API_KEY:-}
     AI_DRAFT_MODEL: ${AI_DRAFT_MODEL:-}
     AI_DRAFT_TIMEOUT_MS: ${AI_DRAFT_TIMEOUT_MS:-15000}
+    ADMIN_USER_IDS: ${ADMIN_USER_IDS:-}
   networks: [backend, proxy]
 
 services:

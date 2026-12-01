@@ -15,6 +15,8 @@ const httpUrlOrEmptySchema = z
     }
   });
 
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   HOST: z.string().default('0.0.0.0'),
@@ -31,6 +33,22 @@ const envSchema = z.object({
   AI_DRAFT_API_KEY: z.string().trim().default(''),
   AI_DRAFT_MODEL: z.string().trim().default(''),
   AI_DRAFT_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(15000),
+  /**
+   * Operations-admin whitelist by user id (comma/space separated). Ids, not emails: sign-up does
+   * not verify email ownership, so an unregistered whitelisted email could be claimed by anyone.
+   */
+  ADMIN_USER_IDS: z
+    .string()
+    .trim()
+    .default('')
+    .refine(
+      (value) =>
+        value
+          .split(/[\s,;]+/)
+          .filter(Boolean)
+          .every((id) => uuidPattern.test(id)),
+      'ADMIN_USER_IDS 只能包含用户 UUID',
+    ),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -69,6 +87,14 @@ export function aiDraftConfig(env: Env): AiDraftProviderConfig | null {
     model: env.AI_DRAFT_MODEL,
     timeoutMs: env.AI_DRAFT_TIMEOUT_MS,
   };
+}
+
+export function adminUserIdsConfig(env: Env): ReadonlySet<string> {
+  return new Set(
+    env.ADMIN_USER_IDS.split(/[\s,;]+/)
+      .filter(Boolean)
+      .map((id) => id.toLowerCase()),
+  );
 }
 
 export function loadLocalEnv(path = fileURLToPath(new URL('../../.env', import.meta.url))): void {

@@ -47,6 +47,7 @@ Compose 的 `--env-file` 给 `${变量}` 提供值，只有 `environment` 显式
 | `AI_DRAFT_API_KEY`                     | 空（可选）          | 大模型 API 密钥；仅存服务端 `.env` / 生产 Compose，禁入前端 |
 | `AI_DRAFT_MODEL`                       | 空（可选）          | AI 辅助记账模型标识；与上述两项齐备时启用 A31               |
 | `AI_DRAFT_TIMEOUT_MS`                  | `15000`             | 上游解析超时毫秒数（1000–60000）                            |
+| `ADMIN_USER_IDS`                       | 空                  | 运营后台管理员用户 UUID（逗号分隔）；留空时后台接口一律 403 |
 
 生产只定义一次 `POSTGRES_USER`、`POSTGRES_PASSWORD`、`POSTGRES_DB`，Compose 将其分别映射给 PostgreSQL 和 API 的 `PG*` 变量。密码直接传给数据库驱动，无需 URL 编码。含 `$` 的 dotenv 值用单引号包裹，其他引号按 dotenv 规则转义。
 
@@ -68,8 +69,8 @@ Compose 的 `--env-file` 给 `${变量}` 提供值，只有 `environment` 显式
 | ---------- | ----------------------------------------------------------- | -------------------------------------------------------------------------- |
 | 初始化     | `setup`、`setup:env`                                        | 完整开发初始化 / 仅创建缺失的应用环境文件                                  |
 | 开发       | `dev`、`dev:ios`、`dev:android`                             | 启动共享包监听、API 和 Metro；可指定打开的平台                             |
-| 单独开发   | `dev:shared`、`dev:server`、`dev:mobile`                    | 共享包监听 / 服务端及共享包监听 / Metro                                    |
-| 构建       | `build:shared`、`build:server`                              | 编译共享包 / 先编译共享包再编译服务端                                      |
+| 单独开发   | `dev:shared`、`dev:server`、`dev:mobile`、`dev:admin`       | 共享包监听 / 服务端及共享包监听 / Metro / 运营后台（Vite，5173）           |
+| 构建       | `build:shared`、`build:server`、`build:admin`               | 编译共享包 / 先编译共享包再编译服务端 / 构建运营后台静态文件               |
 | 原生构建   | `build:ios`、`build:android`、`build:apk`                   | Prebuild 编译安装开发客户端 / 构建内嵌 Bundle 独立 APK 与 `SHA256SUMS.txt` |
 | 导出       | `export:mobile`                                             | 先编译共享包，再导出 Android / iOS JavaScript 包                           |
 | 数据库启停 | `up:db`、`down:db`                                          | 启动 / 停止开发数据库，保留数据卷                                          |
@@ -131,6 +132,8 @@ Metro 独占终端输入和原生终端输出；其他进程的日志带名称�
 仅启动 API 可用 `pnpm dev:server`（包含共享包 watcher）。配合它时，在另一终端执行 `pnpm dev:mobile`；后者只做一次共享包构建并启动 Metro，不再开第二组 watcher。
 
 演示数据：在**空的本机开发库**上、`pnpm dev` 运行时执行 `node scripts/seed-demo.mjs`。脚本经本机 API 注册「小满 / 阿杰 / 晓雨 / 大鹏」四个账号，创建进行中（厦门三日游、室友日常，含均分、部分均分、按份、按金额）、结算中（毕业聚餐，含一条未读催还提醒）和已结清（周五火锅局）四个账本。四个账号共用固定的本机演示密码 `tongzhang`（可用环境变量 `DEMO_PASSWORD` 覆盖），登录邮箱和密码同时写入未提交的 `.env.demo`。脚本只接受 `127.0.0.1` / `localhost` 地址；账号已存在时会因注册冲突而停止，需先清空开发库。
+
+运营后台：`apps/admin`（Vite + React）只通过 HTTP 调用 `/api/v1/admin/*`（M01–M14，不在移动端 A 系列登记表内），开发时 `pnpm dev:admin` 打开 `http://127.0.0.1:5173`，由 Vite 把 `/api` 代理到 `VITE_API_PROXY_TARGET`（默认 `http://127.0.0.1:3300`）。管理员按 `ADMIN_USER_IDS` 中的用户 UUID 判定，不按邮箱：注册不验证邮箱所有权。后台可跨账本查看全部数据，查看图片绕过成员权限，因此每次看图都记 `ADMIN_IMAGE_VIEW` 审计；撤销会话与图片清理同样写审计。登录凭据存于浏览器 `sessionStorage`，关闭标签页即失效。当前仅提供本机开发入口，生产部署（域名、静态托管与反向代理）尚未纳入发布流程。
 
 ## 3. 移动端地址与发布配置
 

@@ -10,7 +10,7 @@ import {
   serializerCompiler,
   jsonSchemaTransform,
 } from 'fastify-type-provider-zod';
-import { aiDraftConfig, databaseConfig, type Env } from './config/env.js';
+import { adminUserIdsConfig, aiDraftConfig, databaseConfig, type Env } from './config/env.js';
 import { createDatabase, type Database } from './db/client.js';
 import { databasePlugin } from './db/plugin.js';
 import { errorsPlugin } from './http/errors.js';
@@ -20,6 +20,7 @@ import { registerBusinessModules } from './modules/index.js';
 
 export interface BuildAppOptions {
   aiDraftProvider?: AiDraftProvider;
+  adminUserIds?: ReadonlySet<string>;
 }
 
 export async function buildApp(
@@ -54,6 +55,7 @@ export async function buildApp(
   await app.register(systemRoutes);
   registerBusinessModules(app, env.AUTH_JWT_SECRET, {
     aiDraftProvider: options.aiDraftProvider ?? createAiDraftProvider(aiDraftConfig(env)),
+    adminUserIds: options.adminUserIds ?? adminUserIdsConfig(env),
   });
   return app;
 }

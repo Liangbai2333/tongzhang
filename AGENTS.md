@@ -3,7 +3,7 @@
 ## 范围
 
 - 阅读 README、docs/product-spec.md 和相关模块后修改。完整目标见 docs/architecture.md。
-- 这是移动端项目，不新增 Web 页面或 Web 构建。
+- 终端用户应用位于 apps/mobile（不输出移动端 Web 构建）；运营管理后台位于 apps/admin（Vite + React + shadcn/ui）。
 - 当前仅工程骨架，不用假登录、假账本或模拟余额冒充业务实现。
 - 路由位于 apps/mobile/app；页面实现位于 src/features，面板和错误状态不单独建全屏路由。
 
@@ -18,8 +18,8 @@
 
 ## 边界
 
-- apps/mobile 和 apps/server 只通过 packages/contracts、packages/domain 共享代码。
-- 共享包不可依赖 Node 专有 API、React Native、Fastify 或数据库；移动端不导入服务端代码。
+- apps/mobile、apps/admin 和 apps/server 只通过 packages/contracts、packages/domain 共享代码。
+- 共享包不可依赖 Node 专有 API、React Native、Fastify 或数据库；移动端与管理后台均不导入服务端代码。
 - 金额用 bigint 整数分计算，API 用整数字符串，禁止浮点金额计算。
 - 最多 12 人；精确最少笔数算法放服务端。分摊保存时由服务端重新校验。
 - 所有业务操作在线，不持久化业务缓存，不建立离线队列，不自动重试写操作。

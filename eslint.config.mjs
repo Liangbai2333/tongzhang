@@ -85,6 +85,52 @@ export default [
     },
   },
   {
+    files: ['apps/admin/**/*.{ts,tsx}'],
+    languageOptions: {
+      globals: {
+        window: 'readonly',
+        document: 'readonly',
+        Headers: 'readonly',
+        Response: 'readonly',
+        RequestInit: 'readonly',
+        URLSearchParams: 'readonly',
+        Blob: 'readonly',
+        HTMLElement: 'readonly',
+        HTMLButtonElement: 'readonly',
+        HTMLDivElement: 'readonly',
+        HTMLHeadingElement: 'readonly',
+        HTMLInputElement: 'readonly',
+        HTMLLabelElement: 'readonly',
+        HTMLParagraphElement: 'readonly',
+        HTMLSpanElement: 'readonly',
+        HTMLTableElement: 'readonly',
+        HTMLTableSectionElement: 'readonly',
+        HTMLTableRowElement: 'readonly',
+        HTMLTableCellElement: 'readonly',
+      },
+    },
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '@tongzhang/server',
+                '@tongzhang/server/*',
+                '**/server/src/**',
+                'drizzle-orm',
+                'drizzle-orm/*',
+                'pg',
+              ],
+              message: '管理后台只能通过contracts/domain和HTTP访问服务端。',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['apps/server/src/{config,db,http}/**/*.ts'],
     rules: {
       'no-restricted-imports': [

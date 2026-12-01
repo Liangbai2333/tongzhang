@@ -16,9 +16,11 @@ import { registerInvitationsRoutes, createInvitationsService } from './invitatio
 import { registerLedgersRoutes, createLedgersService } from './ledgers/index.js';
 import { registerProfileRoutes, createProfileService } from './profile/index.js';
 import { registerSettlementsRoutes, createSettlementsService } from './settlements/index.js';
+import { registerAdminRoutes, createAdminService } from './admin/index.js';
 
 export interface BusinessModulesOptions {
   aiDraftProvider?: AiDraftProvider;
+  adminUserIds?: ReadonlySet<string>;
 }
 
 export function registerBusinessModules(
@@ -40,4 +42,5 @@ export function registerBusinessModules(
   registerImagesRoutes(app, createImagesService(app.db.orm));
   registerBalancesRoutes(app, createBalancesService(app.db.orm));
   registerSettlementsRoutes(app, createSettlementsService(app.db.orm));
+  registerAdminRoutes(app, createAdminService(app.db.orm, options.adminUserIds ?? new Set()));
 }

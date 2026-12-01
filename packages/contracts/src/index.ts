@@ -11,3 +11,4 @@ export * from './images.js';
 export * from './balances.js';
 export * from './settlements.js';
 export * from './endpoints.js';
+export * from './admin.js';
