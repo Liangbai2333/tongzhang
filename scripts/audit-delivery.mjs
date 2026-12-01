@@ -250,7 +250,7 @@ export function auditMarkdownLinks(rootDir = ROOT_DIR) {
 }
 
 /**
- * Parse A01-A34 rows from docs/api-reference.md.
+ * Parse the A01–Ann endpoint rows from docs/api-reference.md.
  */
 export function parseApiReferenceTable(markdownContent) {
   const rows = [];
@@ -293,12 +293,15 @@ export function parseApiReferenceTable(markdownContent) {
 }
 
 /**
- * Audit packages/contracts A01-A34 endpoints against docs/api-reference.md.
+ * Audit every packages/contracts endpoint (contiguous A01–Ann) against docs/api-reference.md.
  */
 export function auditApiReference(endpoints, apiReferenceContent) {
   const failures = [];
   const contractEntries = Object.entries(endpoints);
-  const expectedIds = Array.from({ length: 34 }, (_, i) => `A${String(i + 1).padStart(2, '0')}`);
+  const expectedIds = Array.from(
+    { length: contractEntries.length },
+    (_, i) => `A${String(i + 1).padStart(2, '0')}`,
+  );
 
   const contractById = new Map();
   for (const [operation, spec] of contractEntries) {

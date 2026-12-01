@@ -36,7 +36,7 @@ describe('delivery audit script (B22 preflight)', () => {
     ].join('\n');
 
     const result = auditApiReference(endpoints, brokenDoc);
-    expect(result.contractCount).toBe(34);
+    expect(result.contractCount).toBe(35);
     expect(result.docRowCount).toBe(1);
     expect(result.failures.some((msg) => msg.includes('A01 HTTP 方法不一致'))).toBe(true);
     expect(result.failures.some((msg) => msg.includes('A01 路径不一致'))).toBe(true);
@@ -107,8 +107,8 @@ describe('delivery audit script (B22 preflight)', () => {
 
   it('passes full delivery audit on the current repository', async () => {
     const report = await runDeliveryAudit();
-    expect(report.apiAudit.contractCount).toBe(34);
-    expect(report.apiAudit.docRowCount).toBe(34);
+    expect(report.apiAudit.contractCount).toBe(35);
+    expect(report.apiAudit.docRowCount).toBe(35);
     expect(report.apiAudit.failures).toEqual([]);
     expect(report.linkAudit.failures).toEqual([]);
     expect(report.stale501Audit.failures).toEqual([]);

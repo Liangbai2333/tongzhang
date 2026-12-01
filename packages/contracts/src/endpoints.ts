@@ -535,6 +535,22 @@ export const endpoints = {
     }),
     response: envelope(pr.notificationReadResultSchema),
   },
+  getMySummary: {
+    id: 'A35',
+    module: 'balances',
+    method: 'GET',
+    path: '/api/v1/me/summary',
+    authenticated: true,
+    idempotent: false,
+    transport: 'json',
+    statusCode: 200,
+    input: z.object({
+      params: z.object({}),
+      query: b.mySummaryQuerySchema,
+      body: z.undefined(),
+    }),
+    response: envelope(b.mySummarySchema),
+  },
 } as const;
 export type Operation = keyof typeof endpoints;
 export type EndpointInput<K extends Operation> = z.input<(typeof endpoints)[K]['input']>;

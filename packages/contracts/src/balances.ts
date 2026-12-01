@@ -6,11 +6,14 @@ import {
   nonnegativeMoneySchema,
   expenseMoneySchema,
   categorySchema,
+  coverKeySchema,
+  ledgerStatusSchema,
 } from './scalars.js';
 import {
   MAX_EXPENSE_CATEGORIES,
   MAX_LEDGER_MEMBERS,
   MAX_STATISTICS_DAILY_POINTS,
+  MAX_SUMMARY_LEDGERS,
   MAX_TOP_EXPENSES,
 } from './limits.js';
 
@@ -197,3 +200,50 @@ export const statisticsSchema = z
   });
 
 export type Statistics = z.infer<typeof statisticsSchema>;
+
+/** A35: an optional inclusive local-date range; omitting both means all time. */
+export const mySummaryQuerySchema = z
+  .object({ from: localDateSchema.optional(), to: localDateSchema.optional() })
+  .refine((v) => !v.from || !v.to || v.from <= v.to, '开始日期不能晚于结束日期');
+
+export const mySummaryCategorySchema = z.object({
+  category: categorySchema,
+  sharedCents: nonnegativeMoneySchema,
+  expenseCount: z.number().int().positive(),
+});
+
+export const mySummaryLedgerSchema = z.object({
+  ledgerId: uuidSchema,
+  name: z.string(),
+  coverKey: coverKeySchema.nullable(),
+  coverImageId: uuidSchema.nullable(),
+  status: ledgerStatusSchema,
+  sharedCents: nonnegativeMoneySchema,
+  paidCents: nonnegativeMoneySchema,
+  expenseCount: z.number().int().nonnegative(),
+});
+
+/**
+ * The caller's own figures across every ledger they belong to: their share of active expenses
+ * dated in the range, and what they paid. Categories and ledgers only list non-empty entries.
+ */
+export const mySummarySchema = z
+  .object({
+    sharedCents: nonnegativeMoneySchema,
+    paidCents: nonnegativeMoneySchema,
+    expenseCount: z.number().int().nonnegative(),
+    categories: z.array(mySummaryCategorySchema).max(MAX_EXPENSE_CATEGORIES),
+    ledgers: z.array(mySummaryLedgerSchema).max(MAX_SUMMARY_LEDGERS),
+    /** True when more ledgers had activity than the limit; totals still cover all of them. */
+    ledgersTruncated: z.boolean(),
+  })
+  .superRefine((v, ctx) => {
+    if (!nonnegativeMoneySchema.safeParse(v.sharedCents).success) return;
+    if (!v.categories.every((c) => nonnegativeMoneySchema.safeParse(c.sharedCents).success)) return;
+    if (new Set(v.categories.map((c) => c.category)).size !== v.categories.length)
+      ctx.addIssue({ code: 'custom', path: ['categories'], message: '统计类别不能重复' });
+    const categoryTotal = v.categories.reduce((sum, c) => sum + BigInt(c.sharedCents), 0n);
+    if (categoryTotal !== BigInt(v.sharedCents))
+      ctx.addIssue({ code: 'custom', path: ['categories'], message: '类别合计必须等于我的分摊' });
+  });
+export type MySummary = z.infer<typeof mySummarySchema>;

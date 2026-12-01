@@ -398,10 +398,10 @@ describe('business contracts', () => {
     ).toBe(false);
   });
 
-  it('defines 34 distinct routes and operation IDs', () => {
+  it('defines 35 distinct routes and operation IDs', () => {
     const all = Object.values(endpoints);
-    expect(all).toHaveLength(34);
-    expect(new Set(all.map((e) => e.method + ' ' + e.path)).size).toBe(34);
-    expect(new Set(all.map((e) => e.id)).size).toBe(34);
+    expect(all).toHaveLength(35);
+    expect(new Set(all.map((e) => e.method + ' ' + e.path)).size).toBe(35);
+    expect(new Set(all.map((e) => e.id)).size).toBe(35);
   });
 });

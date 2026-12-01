@@ -15,6 +15,7 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="ledgers" />
+      <Tabs.Screen name="summary" />
       <Tabs.Screen name="account" />
     </Tabs>
   );

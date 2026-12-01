@@ -1,16 +1,33 @@
 import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { FigmaAsset } from '@/icons/FigmaAsset';
 import { ledgerAssets } from '@/icons/ledger-assets';
 import { colors } from '@/theme/tokens';
 import { Touch } from './Touch';
 
+/** Bar-chart glyph drawn to match the 24px Figma tab icons. */
+function SummaryIcon() {
+  return (
+    <Svg width={24} height={24} viewBox="0 0 24 24">
+      <Path
+        d="M4 20h16M7 16.5v-5M12 16.5V6M17 16.5v-8"
+        stroke={colors.text}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        fill="none"
+      />
+    </Svg>
+  );
+}
+
 const tabs = [
-  { name: 'ledgers', label: '账本', asset: ledgerAssets.ledger },
-  { name: 'account', label: '我的', asset: ledgerAssets.user },
+  { name: 'ledgers', label: '账本', icon: <FigmaAsset asset={ledgerAssets.ledger} /> },
+  { name: 'summary', label: '明细', icon: <SummaryIcon /> },
+  { name: 'account', label: '我的', icon: <FigmaAsset asset={ledgerAssets.user} /> },
 ] as const;
 
-/** Persistent bottom bar for the (tabs) navigator; switching keeps both tab screens mounted. */
+/** Persistent bottom bar for the (tabs) navigator; switching keeps every tab screen mounted. */
 export function MainTabBar({ state, navigation, insets }: BottomTabBarProps) {
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
@@ -36,7 +53,7 @@ export function MainTabBar({ state, navigation, insets }: BottomTabBarProps) {
             style={styles.tab}
           >
             <View style={styles.content}>
-              <FigmaAsset asset={tab.asset} />
+              {tab.icon}
               <Text style={[styles.label, focused && styles.active]}>{tab.label}</Text>
             </View>
           </Touch>

@@ -3,10 +3,12 @@ import type { Orm } from '../../db/transaction.js';
 import { computeBalances, toBalanceDto } from './calculator.js';
 import { readLedgerSnapshot } from './snapshot.js';
 import { readStatistics } from './statistics-reader.js';
+import { readMySummary } from './my-summary-reader.js';
 
 export interface BalancesService {
   getBalances: Handler<'getBalances'>;
   getStatistics: Handler<'getStatistics'>;
+  getMySummary: Handler<'getMySummary'>;
 }
 
 export function createBalancesService(db: Orm): BalancesService {
@@ -27,6 +29,9 @@ export function createBalancesService(db: Orm): BalancesService {
     },
     getStatistics: async (input, context) => ({
       data: await readStatistics(db, input.params.ledgerId, context.principal.userId),
+    }),
+    getMySummary: async (input, context) => ({
+      data: await readMySummary(db, context.principal.userId, input.query),
     }),
   };
 }
