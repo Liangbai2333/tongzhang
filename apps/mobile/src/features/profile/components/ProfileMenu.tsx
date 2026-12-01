@@ -14,21 +14,23 @@ export type MenuItem = {
   onPress: () => void;
 };
 
-/** Figma 09.01 grouped list: 36 px warm icon tiles, inset dividers and a trailing chevron. */
+/** Grouped list: plain line glyphs, dividers inset to the text edge, trailing chevron. */
 export function MenuGroup({
   title,
   items,
   disabled = false,
 }: {
-  title: string;
+  title?: string;
   items: MenuItem[];
   disabled?: boolean;
 }) {
   return (
     <View style={styles.group}>
-      <View style={styles.header}>
-        <Text style={styles.caption}>{title}</Text>
-      </View>
+      {title && (
+        <View style={styles.header}>
+          <Text style={styles.caption}>{title}</Text>
+        </View>
+      )}
       {items.map((item, index) => (
         <Fragment key={item.key}>
           {index > 0 && <View style={styles.divider} />}
@@ -42,7 +44,7 @@ export function MenuGroup({
           >
             {/* Touch wraps children in its own animated view, so the row layout lives inside. */}
             <View style={styles.row}>
-              <IconTile icon={item.icon} />
+              <FigmaAsset asset={item.icon} />
               <View style={styles.text}>
                 <Text numberOfLines={1} style={styles.title}>
                   {item.title}
@@ -107,31 +109,30 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: 20,
     overflow: 'hidden',
-    paddingBottom: 6,
   },
   header: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 10 },
   caption: { fontSize: 12, lineHeight: 17, color: colors.muted },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    minHeight: 48,
+    gap: 10,
+    minHeight: 52,
     paddingHorizontal: 16,
-    paddingVertical: 6,
+    paddingVertical: 10,
   },
   tile: {
-    width: 36,
-    height: 36,
+    width: 42,
+    height: 42,
     borderRadius: 12,
     backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   text: { flex: 1, minWidth: 0, gap: 2 },
-  title: { fontSize: 15, lineHeight: 22, fontWeight: '700', color: colors.text },
-  value: { flexShrink: 1, fontSize: 14, lineHeight: 20, color: colors.muted },
-  divider: { height: 1, marginLeft: 64, marginRight: 16, backgroundColor: colors.border },
-  setting: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 },
+  title: { fontSize: 15, lineHeight: 22, color: colors.text },
+  value: { flexShrink: 1, fontSize: 12, lineHeight: 17, color: colors.muted },
+  divider: { height: 1, marginLeft: 42, marginRight: 16, backgroundColor: colors.border },
+  setting: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52 },
   settingLabel: { flex: 1, fontSize: 15, lineHeight: 22, color: colors.text },
-  settingAction: { fontSize: 14, lineHeight: 20, fontWeight: '700', color: colors.text },
+  settingAction: { fontSize: 15, lineHeight: 22, fontWeight: '700', color: colors.text },
 });

@@ -3,11 +3,19 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import type { Category } from '@tongzhang/contracts';
 import { categoryColors, radius } from '@/theme/tokens';
 
-/** 24×24 line glyphs, 1.8 stroke, drawn in the category colour. */
-function Glyph({ category, color }: { category: Category; color: string }) {
+/** 24×24 line glyphs drawn in the category colour, at the shared Icon stroke weight. */
+function Glyph({
+  category,
+  color,
+  strokeWidth,
+}: {
+  category: Category;
+  color: string;
+  strokeWidth: number;
+}) {
   const line = {
     stroke: color,
-    strokeWidth: 1.8,
+    strokeWidth,
     strokeLinecap: 'round',
     strokeLinejoin: 'round',
     fill: 'none',
@@ -67,13 +75,14 @@ function Glyph({ category, color }: { category: Category; color: string }) {
 }
 
 /** Category tile: the category colour on a 12% tint of itself. */
-export function CategoryIcon({ category, size = 40 }: { category: Category; size?: 40 | 48 }) {
+/** Tile edge 42 holds a 16 glyph (42/φ²); 68 holds 26. */
+export function CategoryIcon({ category, size = 42 }: { category: Category; size?: 42 | 68 }) {
   const color = categoryColors[category];
-  const glyph = size === 48 ? 24 : 20;
+  const glyph = size === 68 ? 26 : 16;
   return (
     <View style={[styles.tile, { width: size, height: size, backgroundColor: `${color}1F` }]}>
       <Svg width={glyph} height={glyph} viewBox="0 0 24 24">
-        <Glyph category={category} color={color} />
+        <Glyph category={category} color={color} strokeWidth={(1.75 * 24) / glyph} />
       </Svg>
     </View>
   );

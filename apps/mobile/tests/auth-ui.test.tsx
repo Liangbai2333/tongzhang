@@ -255,13 +255,13 @@ describe('real auth page interactions with isolated API callbacks', () => {
   it('reads ledger counts online without guessing beyond the first page', async () => {
     await renderAccount();
     expect(await screen.findByText('50+')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: '历史账本 2' })).toBeOnTheScreen();
-    await userEvent.press(screen.getByRole('button', { name: '历史账本 2' }));
+    expect(screen.getByRole('button', { name: '已归档账本 2' })).toBeOnTheScreen();
+    await userEvent.press(screen.getByRole('button', { name: '已归档账本 2' }));
     expect(router.navigate).toHaveBeenLastCalledWith({
       pathname: '/ledgers',
       params: { view: 'archived' },
     });
-    await userEvent.press(screen.getByRole('button', { name: '我参与的账本 50+' }));
+    await userEvent.press(screen.getByRole('button', { name: '当前账本 50+' }));
     expect(router.navigate).toHaveBeenLastCalledWith({
       pathname: '/ledgers',
       params: { view: 'current' },

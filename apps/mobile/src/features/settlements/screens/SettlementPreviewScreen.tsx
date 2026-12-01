@@ -15,6 +15,7 @@ import { Button } from '@/components/Button';
 import { InlineError, RequestState, requestErrorMessage } from '@/components/Feedback';
 import { blocksContent, useOnlineQuery } from '@/lib/use-online-query';
 import { useAuth } from '@/providers/AuthProvider';
+import { useToast } from '@/components/Toast';
 import { yuan } from '@/features/ledgers/presentation';
 import { MemberAvatar } from '@/features/expenses/components/ExpenseUI';
 import { FigmaAsset } from '@/icons/FigmaAsset';
@@ -129,6 +130,7 @@ function Preview({
       write.error.code,
     );
   const canFreeze = ready && ledger.creatorUserId === user!.id && !blocked;
+  const toast = useToast();
   async function freeze() {
     if (!confirmation || !canFreeze || checking) return;
     const result = await write.submit(confirmation, (key) =>
@@ -139,6 +141,7 @@ function Preview({
     );
     if (result) {
       void client.invalidateQueries({ queryKey: ['user', user!.id] });
+      toast('已发起结算，账本已冻结');
       onStarted(result.data.batch);
     }
   }
@@ -207,7 +210,7 @@ function Preview({
         backDisabled={busy || write.uncertain}
         title="结算预览"
         variant="ledger"
-        contentStyle={{ paddingTop: 8, gap: 16 }}
+        contentStyle={{ paddingTop: 10, gap: 16 }}
         onRefresh={!busy && !write.uncertain && !confirmation ? reload : undefined}
         refreshing={ledgerRefreshing || query.isRefetching}
         footer={
@@ -354,7 +357,7 @@ function Preview({
             需要 {plan?.transferCount} 笔转账，共 {plan ? yuan(plan.transferTotalCents) : ''}
           </Text>
         </View>
-        <Text style={[ui.muted, { fontSize: 13, lineHeight: 19 }]}>
+        <Text style={[ui.muted, { fontSize: 12, lineHeight: 17 }]}>
           {plan?.transferCount === 0
             ? '无需转账，确认后账本将直接结清，且无法撤销。'
             : '冻结后不能再记账或加入成员，且无法撤销。'}
@@ -402,10 +405,10 @@ function Preview({
   );
 }
 const s = StyleSheet.create({
-  summary: { backgroundColor: colors.background, borderRadius: 12, padding: 16, gap: 8 },
-  hero: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: 20, gap: 12 },
+  summary: { backgroundColor: colors.background, borderRadius: 12, padding: 16, gap: 10 },
+  hero: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: 16, gap: 10 },
   transfer: { backgroundColor: colors.surface, borderRadius: radius.xl, overflow: 'hidden' },
-  parties: { flexDirection: 'row', alignItems: 'flex-start', padding: 20, gap: 8 },
+  parties: { flexDirection: 'row', alignItems: 'flex-start', padding: 16, gap: 10 },
   party: { flex: 1, alignItems: 'center', gap: 4 },
   partyName: { ...typeScale.body, fontWeight: '600', color: colors.text, textAlign: 'center' },
   flow: { flexDirection: 'row', alignItems: 'center', width: 72, height: 48 },
@@ -422,8 +425,8 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
     backgroundColor: colors.primarySoft,
   },
   amountText: { ...typeScale.title, color: colors.warning, fontVariant: ['tabular-nums'] },

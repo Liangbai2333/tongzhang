@@ -44,7 +44,7 @@ export default function StatisticsScreen() {
     <Screen
       title="支出统计"
       variant="ledger"
-      contentStyle={{ paddingTop: 8, gap: 16 }}
+      contentStyle={{ paddingTop: 10, gap: 16 }}
       onRefresh={
         valid
           ? () => {
@@ -144,8 +144,8 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 20,
-    padding: 20,
-    gap: 8,
+    padding: 16,
+    gap: 10,
   },
   status: {
     fontSize: 12,
@@ -159,16 +159,16 @@ const s = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: 20,
     padding: 16,
-    gap: 12,
+    gap: 10,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  rankList: { gap: 8 },
+  rankList: { gap: 10 },
   rankRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingVertical: 8,
+    paddingVertical: 10,
     paddingHorizontal: 10,
     borderRadius: 14,
     backgroundColor: colors.background,

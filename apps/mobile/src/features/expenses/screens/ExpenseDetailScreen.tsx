@@ -5,12 +5,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import { uuidSchema } from '@tongzhang/contracts';
 import { Screen, ui } from '@/components/Screen';
 import { Button } from '@/components/Button';
+import { Touch } from '@/components/Touch';
+import { Icon } from '@/components/Icon';
 import { Sheet } from '@/components/Sheet';
 import { InlineError, RequestState, requestErrorMessage } from '@/components/Feedback';
 import { blocksContent, useOnlineQuery } from '@/lib/use-online-query';
 import { useIdempotentWrite } from '@/lib/use-idempotent-write';
 import { useAuth } from '@/providers/AuthProvider';
-import { colors } from '@/theme/tokens';
+import { useToast } from '@/components/Toast';
+import { categoryColors, colors, iconSize, radius, typeScale } from '@/theme/tokens';
 import { ledgersApi } from '@/features/ledgers/api';
 import { ledgersKeys } from '@/features/ledgers/query-keys';
 import { yuan } from '@/features/ledgers/presentation';
@@ -52,6 +55,7 @@ export default function ExpenseDetailScreen() {
     setConfirmDelete(false);
   }
 
+  const toast = useToast();
   async function confirmSoftDelete() {
     if (!expense || deleteWrite.busy) return;
     const result = await deleteWrite.submit(
@@ -65,6 +69,7 @@ export default function ExpenseDetailScreen() {
     if (result) {
       setConfirmDelete(false);
       void client.invalidateQueries({ queryKey: ['user', user!.id] });
+      toast('已删除消费');
       if (router.canGoBack()) router.back();
       else router.replace({ pathname: '/ledgers/[ledgerId]', params: { ledgerId } });
     }
@@ -191,67 +196,56 @@ export default function ExpenseDetailScreen() {
           />
         ) : (
           <>
-            <View style={[expenseStyles.card, s.hero]}>
+            <View style={[s.hero, { backgroundColor: `${categoryColors[expense.category]}14` }]}>
               <View style={ui.row}>
-                <CategoryIcon category={expense.category} size={48} />
-                <Text style={ui.strong}>
+                <CategoryIcon category={expense.category} />
+                <Text style={ui.caption}>
                   {categoryLabel(expense.category)} · {splitLabels[expense.splitMode]}
                 </Text>
               </View>
-              <View style={ui.divider} />
-              <Text style={ui.title}>{expense.title}</Text>
-              <Text style={ui.amount}>{yuan(expense.amountCents)}</Text>
+              <View style={s.heroText}>
+                <Text style={s.title}>{expense.title}</Text>
+                <Text style={ui.amount}>{yuan(expense.amountCents)}</Text>
+              </View>
+              <Text style={ui.caption}>
+                {expense.payerName} 付款 · {expense.occurredOn}
+                {expense.recorderMemberId !== expense.payerMemberId
+                  ? ` · ${expense.recorderName} 记录`
+                  : ''}
+              </Text>
             </View>
-            <View style={expenseStyles.infoCard}>
-              <View style={s.info}>
-                <Text style={ui.muted}>付款人</Text>
-                <Text style={[ui.strong, ui.grow, s.right]}>{expense.payerName}</Text>
-              </View>
-              <View style={ui.divider} />
-              <View style={s.info}>
-                <Text style={ui.muted}>日期</Text>
-                <Text style={ui.strong}>{expense.occurredOn}</Text>
-              </View>
-              {expense.recorderMemberId !== expense.payerMemberId && (
-                <>
-                  <View style={ui.divider} />
-                  <View style={s.info}>
-                    <Text style={ui.muted}>记录人</Text>
-                    <Text style={[ui.body, ui.grow, s.right]}>{expense.recorderName}</Text>
-                  </View>
-                </>
-              )}
+            <View style={s.card}>
+              <Text style={s.cardTitle}>分摊 · {expense.splits.length} 人</Text>
+              {expense.splits.map((split, i) => (
+                <View key={split.memberId} style={[s.member, i > 0 && s.divider]}>
+                  <MemberAvatar name={split.username} index={i} />
+                  <Text style={[ui.body, ui.grow]} numberOfLines={1}>
+                    {split.username}
+                    {split.shares === null ? '' : ` · ${split.shares} 份`}
+                  </Text>
+                  <Text style={s.money}>{yuan(split.amountCents)}</Text>
+                </View>
+              ))}
             </View>
-            <Text style={ui.strong}>分摊明细（{expense.splits.length} 人）</Text>
-            {expense.splits.map((split, i) => (
-              <View key={split.memberId} style={s.member}>
-                <MemberAvatar name={split.username} index={i} />
-                <Text style={[ui.body, ui.grow]}>
-                  {split.username}
-                  {split.shares === null ? '' : ` · ${split.shares} 份`}
-                </Text>
-                <Text style={ui.strong}>{yuan(split.amountCents)}</Text>
-              </View>
-            ))}
             {(!!expense.note || !!expense.receiptImageId) && (
-              <View style={expenseStyles.infoCard}>
+              <View style={s.card}>
                 {!!expense.note && (
-                  <View style={s.info}>
-                    <Text style={ui.muted}>备注</Text>
-                    <Text style={[ui.body, ui.grow, s.right]}>{expense.note}</Text>
+                  <View style={s.noteBlock}>
+                    <Text style={ui.caption}>备注</Text>
+                    <Text style={ui.body}>{expense.note}</Text>
                   </View>
                 )}
-                {!!expense.note && !!expense.receiptImageId && <View style={ui.divider} />}
                 {!!expense.receiptImageId && (
-                  <View style={s.info}>
-                    <Text style={ui.muted}>收据</Text>
-                    <Button
-                      compact
-                      title="查看收据"
-                      variant="quiet"
-                      onPress={() => setReceipt(true)}
-                    />
-                  </View>
+                  <Touch
+                    accessibilityLabel="查看收据"
+                    style={[s.receiptRow, !!expense.note && s.divider]}
+                    onPress={() => setReceipt(true)}
+                  >
+                    <Icon name="image" size={iconSize.control} />
+                    <Text style={[ui.body, ui.grow]}>收据</Text>
+                    <Text style={ui.caption}>查看</Text>
+                    <Icon name="chevronRight" size={iconSize.inline} color={colors.muted} />
+                  </Touch>
                 )}
               </View>
             )}
@@ -336,29 +330,24 @@ export default function ExpenseDetailScreen() {
   );
 }
 const s = StyleSheet.create({
-  hero: { padding: 20, gap: 6 },
-  info: {
-    minHeight: 40,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingVertical: 6,
+  hero: { borderRadius: radius.xl, padding: 16, gap: 16 },
+  heroText: { gap: 2 },
+  title: { ...typeScale.heading, fontWeight: '700', color: colors.text },
+  card: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingHorizontal: 16 },
+  cardTitle: { ...typeScale.caption, color: colors.muted, paddingTop: 16, paddingBottom: 6 },
+  member: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52 },
+  divider: { borderTopWidth: 1, borderColor: colors.border },
+  money: {
+    ...typeScale.body,
+    fontWeight: '600',
+    color: colors.text,
+    fontVariant: ['tabular-nums'],
   },
-  right: { textAlign: 'right' },
-  member: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 16,
-    backgroundColor: colors.surface,
-    minHeight: 44,
-  },
+  noteBlock: { gap: 4, paddingVertical: 16 },
+  receiptRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52 },
   footerActions: { flexDirection: 'row', gap: 10 },
   deleteSummary: {
-    padding: 14,
+    padding: 16,
     borderRadius: 14,
     backgroundColor: colors.background,
     gap: 4,

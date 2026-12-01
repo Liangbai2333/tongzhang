@@ -249,11 +249,11 @@ export default function JoinLedgerScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingTop: 8, gap: 16 },
+  content: { paddingTop: 10, gap: 16 },
   cameraDenied: {
     borderRadius: 16,
-    padding: 12,
-    gap: 8,
+    padding: 10,
+    gap: 10,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
@@ -267,15 +267,15 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   noticeTitle: {
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 12,
+    lineHeight: 17,
     fontWeight: '700',
     color: colors.text,
     marginBottom: 4,
   },
-  noticeText: { fontSize: 13, lineHeight: 19, color: colors.muted },
+  noticeText: { fontSize: 12, lineHeight: 17, color: colors.muted },
   previewCard: { borderRadius: 12, padding: 16, gap: 6, backgroundColor: colors.background },
   previewName: { fontSize: 19, lineHeight: 28, fontWeight: '700', color: colors.text },
-  previewMeta: { fontSize: 13, lineHeight: 19, color: colors.muted },
-  description: { fontSize: 13, lineHeight: 19, color: colors.muted },
+  previewMeta: { fontSize: 12, lineHeight: 17, color: colors.muted },
+  description: { fontSize: 12, lineHeight: 17, color: colors.muted },
 });

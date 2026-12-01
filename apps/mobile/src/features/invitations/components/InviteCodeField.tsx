@@ -72,10 +72,10 @@ export function InviteCodeField({
   );
 }
 const styles = StyleSheet.create({
-  section: { gap: 12 },
+  section: { gap: 10 },
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   marker: { width: 4, height: 16, borderRadius: 2, backgroundColor: colors.primary },
-  label: { fontSize: 13, lineHeight: 19, fontWeight: '700', color: colors.text },
+  label: { fontSize: 12, lineHeight: 17, fontWeight: '700', color: colors.text },
   field: {
     height: 88,
     borderRadius: 20,
@@ -84,9 +84,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
   },
-  cells: { width: '100%', maxWidth: 280, flexDirection: 'row', gap: 8 },
+  cells: { width: '100%', maxWidth: 280, flexDirection: 'row', gap: 10 },
   cell: {
     flex: 1,
     height: 52,

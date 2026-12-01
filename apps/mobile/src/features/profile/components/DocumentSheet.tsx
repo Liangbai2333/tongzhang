@@ -74,4 +74,4 @@ export function DocumentBody({
   );
 }
 
-const styles = StyleSheet.create({ section: { gap: 8 } });
+const styles = StyleSheet.create({ section: { gap: 10 } });

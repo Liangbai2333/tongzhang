@@ -223,8 +223,8 @@ export function MemberComparisonChart({ members }: { members: Statistics['member
         <Text style={ui.heading}>成员收支对比</Text>
         <View style={styles.legendInline}>
           <View style={[styles.dot, { backgroundColor: colors.primary }]} />
-          <Text style={ui.caption}>已付</Text>
-          <View style={[styles.dot, { backgroundColor: colors.success, marginLeft: 8 }]} />
+          <Text style={ui.caption}>垫付</Text>
+          <View style={[styles.dot, { backgroundColor: colors.success, marginLeft: 10 }]} />
           <Text style={ui.caption}>应摊</Text>
         </View>
       </View>
@@ -247,7 +247,7 @@ export function MemberComparisonChart({ members }: { members: Statistics['member
                 </Text>
               </View>
               <Text style={ui.caption}>
-                已付 {yuan(member.paidCents)} · 应摊 {yuan(member.sharedCents)}
+                垫付 {yuan(member.paidCents)} · 应摊 {yuan(member.sharedCents)}
               </Text>
               <Svg
                 testID={`member-bar-svg-${member.memberId}`}
@@ -274,7 +274,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: 20,
     padding: 16,
-    gap: 12,
+    gap: 10,
     borderWidth: 1,
     borderColor: colors.border,
   },
@@ -295,31 +295,31 @@ const styles = StyleSheet.create({
   },
   donutTotal: {
     fontSize: 15,
-    lineHeight: 21,
+    lineHeight: 22,
     fontWeight: '700',
     color: colors.text,
     fontVariant: ['tabular-nums'],
   },
   legendList: { gap: 10 },
-  legendRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  legendRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   legendInline: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   amountText: {
     minWidth: 74,
     textAlign: 'right',
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 15,
+    lineHeight: 22,
     fontWeight: '700',
     color: colors.text,
     fontVariant: ['tabular-nums'],
   },
   truncationBanner: {
     borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
     backgroundColor: colors.primarySoft,
   },
-  truncationText: { fontSize: 12, lineHeight: 18, color: colors.warning },
-  memberList: { gap: 12 },
+  truncationText: { fontSize: 12, lineHeight: 17, color: colors.warning },
+  memberList: { gap: 10 },
   memberRow: { gap: 4 },
 });

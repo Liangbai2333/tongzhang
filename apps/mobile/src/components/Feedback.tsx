@@ -67,17 +67,27 @@ export function RequestState({
 }
 
 /** The caller supplies the actual empty/unavailable state; no fabricated business values. */
-export function EmptyState({ title, description }: { title: string; description: string }) {
+export function EmptyState({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  /** Next-step actions shown under the description. */
+  children?: React.ReactNode;
+}) {
   return (
     <View style={ui.card}>
       <Text accessibilityRole="header" style={ui.heading}>
         {title}
       </Text>
       <Text style={ui.muted}>{description}</Text>
+      {children}
     </View>
   );
 }
 const styles = StyleSheet.create({
-  error: { color: colors.danger, fontSize: 13, lineHeight: 20 },
-  state: { flex: 1, justifyContent: 'center', gap: 20 },
+  error: { color: colors.danger, fontSize: 12, lineHeight: 17 },
+  state: { flex: 1, justifyContent: 'center', gap: 16 },
 });

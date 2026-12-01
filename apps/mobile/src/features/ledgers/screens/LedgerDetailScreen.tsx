@@ -9,17 +9,19 @@ import { Button } from '@/components/Button';
 import { Touch } from '@/components/Touch';
 import { FigmaAsset } from '@/icons/FigmaAsset';
 import { ledgerAssets } from '@/icons/ledger-assets';
-import { colors, coverColors, radius, typeScale } from '@/theme/tokens';
-import Svg, { Path } from 'react-native-svg';
+import { colors, coverColors, iconSize, radius, typeScale } from '@/theme/tokens';
+import { Icon } from '@/components/Icon';
 import { ExpenseList } from '@/features/expenses/components/ExpenseList';
 import { expenseAssets } from '@/icons/expense-assets';
 import { LedgerMembersSheet } from '../components/LedgerMembersSheet';
+import { AiExpenseEntry } from '@/features/expenses/components/AiExpenseEntry';
 import { RequestState } from '@/components/Feedback';
 import { useAuth } from '@/providers/AuthProvider';
 import { blocksContent, useOnlineQuery } from '@/lib/use-online-query';
 import { ledgersApi } from '../api';
 import { ledgersKeys } from '../query-keys';
 import { EmptyLedger } from '../components/EmptyLedger';
+import { LedgerCover } from '../components/LedgerCover';
 import { netAmount, netColor, netLabel, statusLabels, yuan } from '../presentation';
 
 export default function LedgerDetailScreen() {
@@ -37,6 +39,7 @@ function LedgerPage({ ledgerId }: { ledgerId: string }) {
   );
   const [archiving, setArchiving] = useState(false);
   const [members, setMembers] = useState(false);
+  const [aiEntry, setAiEntry] = useState(false);
   // Pull-to-refresh rereads the ledger and its expense list together.
   const [refreshSignal, setRefreshSignal] = useState(0);
   const [expensesRefreshing, setExpensesRefreshing] = useState(false);
@@ -72,9 +75,9 @@ function LedgerPage({ ledgerId }: { ledgerId: string }) {
           >
             <View
               style={{
-                width: 36,
-                height: 36,
-                borderRadius: 18,
+                width: 42,
+                height: 42,
+                borderRadius: 21,
                 backgroundColor: colors.surface,
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -88,13 +91,25 @@ function LedgerPage({ ledgerId }: { ledgerId: string }) {
       }
       footer={
         ready && ledger.status === 'ACTIVE' ? (
-          <Button
-            title={empty ? '记第一笔' : '记一笔'}
-            icon={<FigmaAsset asset={ledgerAssets.entryAdd} />}
-            onPress={() =>
-              router.push({ pathname: '/ledgers/[ledgerId]/expenses/create', params: { ledgerId } })
-            }
-          />
+          <View style={styles.entry}>
+            <Button
+              style={ui.grow}
+              title={empty ? 'AI 记第一笔' : 'AI 记一笔'}
+              icon={<Icon name="sparkle" size={iconSize.control} />}
+              onPress={() => setAiEntry(true)}
+            />
+            <Button
+              title="手动"
+              variant="secondary"
+              icon={<Icon name="pencil" size={iconSize.control} />}
+              onPress={() =>
+                router.push({
+                  pathname: '/ledgers/[ledgerId]/expenses/create',
+                  params: { ledgerId },
+                })
+              }
+            />
+          </View>
         ) : undefined
       }
     >
@@ -143,7 +158,7 @@ function LedgerPage({ ledgerId }: { ledgerId: string }) {
           )}
           {empty ? (
             <EmptyLedger
-              totalCents={ledger.expenseTotalCents}
+              ledger={ledger}
               onInvite={ledger.creatorUserId === user!.id ? invite : undefined}
             />
           ) : (
@@ -170,31 +185,30 @@ function LedgerPage({ ledgerId }: { ledgerId: string }) {
                   </View>
                 </Touch>
                 <View style={styles.statusChip}>
-                  <Text style={styles.pillText}>{statusLabels[ledger.status]}</Text>
+                  <Text style={styles.statusText}>{statusLabels[ledger.status]}</Text>
                 </View>
               </View>
-              <View style={styles.net}>
-                <Text style={ui.caption}>
-                  {BigInt(ledger.myRemainingNetCents) === 0n
-                    ? '我的账目'
-                    : netLabel(ledger.myRemainingNetCents)}
-                </Text>
-                <Text
-                  style={[
-                    ui.amount,
-                    BigInt(ledger.myRemainingNetCents) !== 0n && {
-                      color: netColor(ledger.myRemainingNetCents),
-                    },
-                  ]}
-                >
-                  {netAmount(ledger.myRemainingNetCents)}
-                </Text>
+              <View style={styles.netRow}>
+                <View style={styles.net}>
+                  <Text style={ui.caption}>{netLabel(ledger.myRemainingNetCents)}</Text>
+                  <Text
+                    style={[
+                      ui.amount,
+                      BigInt(ledger.myRemainingNetCents) !== 0n && {
+                        color: netColor(ledger.myRemainingNetCents),
+                      },
+                    ]}
+                  >
+                    {netAmount(ledger.myRemainingNetCents)}
+                  </Text>
+                </View>
+                <LedgerCover coverKey={ledger.coverKey} imageId={ledger.coverImageId} size={68} />
               </View>
               <View style={styles.stats}>
                 {(
                   [
                     ['总支出', ledger.expenseTotalCents],
-                    ['我付了', ledger.myPaidCents],
+                    ['我垫付', ledger.myPaidCents],
                     ['我应摊', ledger.mySharedCents],
                   ] as const
                 ).map(([label, cents]) => (
@@ -206,53 +220,65 @@ function LedgerPage({ ledgerId }: { ledgerId: string }) {
               </View>
             </View>
           )}
-          <View style={styles.actions}>
-            <Button
-              compact
-              labelStyle={{ fontSize: 14 }}
-              style={ui.grow}
-              title="余额明细"
-              variant="secondary"
-              icon={<FigmaAsset asset={expenseAssets.balance} />}
-              onPress={() =>
-                router.push({ pathname: '/ledgers/[ledgerId]/balances', params: { ledgerId } })
-              }
-            />
-            <Button
-              compact
-              labelStyle={{ fontSize: 14 }}
-              style={ui.grow}
-              title="支出统计"
-              variant="secondary"
-              icon={<StatsGlyph />}
-              onPress={() =>
-                router.push({ pathname: '/ledgers/[ledgerId]/statistics', params: { ledgerId } })
-              }
-            />
-            <Button
-              compact
-              labelStyle={{ fontSize: 14 }}
-              style={ui.grow}
-              title={ledger.status === 'ACTIVE' ? '结算' : '结算记录'}
-              variant="secondary"
-              icon={<FigmaAsset asset={expenseAssets.settle} />}
-              onPress={() =>
-                router.push({
-                  pathname:
-                    ledger.status === 'ACTIVE'
-                      ? '/ledgers/[ledgerId]/settlement-preview'
-                      : '/ledgers/[ledgerId]/settlement',
-                  params: { ledgerId },
-                })
-              }
-            />
-          </View>
+          {!empty && (
+            <View style={styles.actions}>
+              <Button
+                compact
+                labelStyle={{ fontSize: 15 }}
+                style={ui.grow}
+                title="余额明细"
+                variant="secondary"
+                icon={<FigmaAsset asset={expenseAssets.balance} />}
+                onPress={() =>
+                  router.push({ pathname: '/ledgers/[ledgerId]/balances', params: { ledgerId } })
+                }
+              />
+              <Button
+                compact
+                labelStyle={{ fontSize: 15 }}
+                style={ui.grow}
+                title="支出统计"
+                variant="secondary"
+                icon={<Icon name="chart" size={iconSize.inline} />}
+                onPress={() =>
+                  router.push({ pathname: '/ledgers/[ledgerId]/statistics', params: { ledgerId } })
+                }
+              />
+              <Button
+                compact
+                labelStyle={{ fontSize: 15 }}
+                style={ui.grow}
+                title={ledger.status === 'ACTIVE' ? '结算' : '结算记录'}
+                variant="secondary"
+                icon={<FigmaAsset asset={expenseAssets.settle} />}
+                onPress={() =>
+                  router.push({
+                    pathname:
+                      ledger.status === 'ACTIVE'
+                        ? '/ledgers/[ledgerId]/settlement-preview'
+                        : '/ledgers/[ledgerId]/settlement',
+                    params: { ledgerId },
+                  })
+                }
+              />
+            </View>
+          )}
           {!empty && (
             <ExpenseList
               ledger={ledger}
               userId={user!.id}
               refreshSignal={refreshSignal}
               onRefreshingChange={setExpensesRefreshing}
+            />
+          )}
+          {ledger.status === 'ACTIVE' && (
+            <AiExpenseEntry
+              ledger={ledger}
+              visible={aiEntry}
+              onClose={() => setAiEntry(false)}
+              onRefreshLedger={() => {
+                void query.refetch();
+              }}
             />
           )}
           <LedgerMembersSheet
@@ -282,7 +308,7 @@ const styles = StyleSheet.create({
   readonly: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
     minHeight: 44,
     paddingHorizontal: 16,
     borderRadius: 16,
@@ -294,7 +320,7 @@ const styles = StyleSheet.create({
   membersPill: {
     justifyContent: 'center',
     minHeight: 36,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     borderRadius: 18,
     backgroundColor: 'rgba(255,255,255,0.7)',
   },
@@ -304,12 +330,14 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     backgroundColor: 'rgba(255,255,255,0.7)',
   },
-  pillText: { ...typeScale.subhead, color: colors.text },
-  net: { gap: 2, paddingHorizontal: 4 },
+  statusText: { ...typeScale.caption, fontWeight: '600', color: colors.text },
+  pillText: { ...typeScale.body, color: colors.text },
+  netRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  net: { flex: 1, gap: 2, paddingHorizontal: 4 },
   stats: {
     flexDirection: 'row',
-    gap: 12,
-    padding: 14,
+    gap: 10,
+    padding: 16,
     borderRadius: radius.lg,
     backgroundColor: 'rgba(255,255,255,0.7)',
   },
@@ -319,19 +347,6 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontVariant: ['tabular-nums'],
   },
-  actions: { flexDirection: 'row', gap: 8 },
+  actions: { flexDirection: 'row', gap: 10 },
+  entry: { flexDirection: 'row', gap: 10 },
 });
-/** Bar-chart glyph matching the 16px Figma action icons. */
-function StatsGlyph() {
-  return (
-    <Svg width={16} height={16} viewBox="0 0 16 16">
-      <Path
-        d="M2.5 13.5h11M4.5 11V8M8 11V4.5M11.5 11V6.5"
-        stroke={colors.text}
-        strokeWidth={1.5}
-        strokeLinecap="round"
-        fill="none"
-      />
-    </Svg>
-  );
-}

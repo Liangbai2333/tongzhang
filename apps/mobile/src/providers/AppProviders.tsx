@@ -5,6 +5,7 @@ import * as Network from 'expo-network';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from './AuthProvider';
 import { createQueryClient } from '@/lib/query-client';
+import { ToastProvider } from '@/components/Toast';
 
 export function AppProviders({ children }: PropsWithChildren) {
   const [client] = useState(createQueryClient);
@@ -24,7 +25,9 @@ export function AppProviders({ children }: PropsWithChildren) {
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={client}>
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <ToastProvider>{children}</ToastProvider>
+        </AuthProvider>
       </QueryClientProvider>
     </SafeAreaProvider>
   );

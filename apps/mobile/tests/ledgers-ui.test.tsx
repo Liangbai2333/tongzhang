@@ -187,6 +187,14 @@ beforeEach(() => {
 });
 
 describe('ledger pages with isolated API callbacks (no database/native claim)', () => {
+  it('offers create and join directly in the empty home state', async () => {
+    await show(<LedgerListScreen />);
+    await screen.findByText('还没有账本');
+    await userEvent.press(screen.getByRole('button', { name: '创建账本' }));
+    expect(router.push).toHaveBeenLastCalledWith('/ledgers/create');
+    await userEvent.press(screen.getByRole('button', { name: '输入邀请码' }));
+    expect(router.push).toHaveBeenLastCalledWith('/invitations/join');
+  });
   it('opens the Figma add menu and routes to the existing create and join pages', async () => {
     await show(<LedgerListScreen />);
     await screen.findByText('还没有账本');
@@ -303,8 +311,9 @@ describe('ledger pages with isolated API callbacks (no database/native claim)', 
   });
   it('shows the empty-ledger design only after reading a real zero total and opens expense creation for ACTIVE ledgers', async () => {
     await show(<LedgerDetailScreen />);
-    await screen.findByText('你们的故事，从第一笔开始。');
-    await userEvent.press(screen.getByRole('button', { name: '记第一笔' }));
+    await screen.findByText(/你们的故事，\s*从第一笔开始。/);
+    expect(screen.getByRole('button', { name: 'AI 记第一笔' })).toBeOnTheScreen();
+    await userEvent.press(screen.getByRole('button', { name: '手动' }));
     expect(router.push).toHaveBeenLastCalledWith({
       pathname: '/ledgers/[ledgerId]/expenses/create',
       params: { ledgerId },

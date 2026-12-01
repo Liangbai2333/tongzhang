@@ -1,3 +1,4 @@
+import { useToast } from '@/components/Toast';
 import { colors } from '@/theme/tokens';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
@@ -27,6 +28,7 @@ export function SettlementActionSheet({
   onCancel: () => void;
 }) {
   const [note, setNote] = useState('');
+  const toast = useToast();
   const body = transfer ? { note: note.trim() } : {};
   return (
     <OnlineWriteSheet
@@ -56,7 +58,10 @@ export function SettlementActionSheet({
           ? result.data.transfers.some((item) => item.id === transfer.id && item.status === 'PAID')
           : result.data.ledgerStatus === 'SETTLED';
       }}
-      onDone={onDone}
+      onDone={() => {
+        toast(transfer ? '已登记还款' : '账本已结清');
+        onDone();
+      }}
       onCancel={onCancel}
     >
       {(locked) => (
@@ -67,18 +72,18 @@ export function SettlementActionSheet({
                 style={{
                   backgroundColor: colors.background,
                   borderRadius: 12,
-                  padding: 12,
+                  padding: 10,
                   gap: 6,
                 }}
               >
-                <Text style={[ui.strong, { fontSize: 17, lineHeight: 25, fontWeight: '700' }]}>
+                <Text style={[ui.strong, { fontSize: 19, lineHeight: 28, fontWeight: '700' }]}>
                   {name(transfer.payerMemberId)} → {name(transfer.payeeMemberId)}
                 </Text>
-                <Text style={[ui.heading, { fontSize: 22, lineHeight: 32 }]}>
+                <Text style={[ui.heading, { fontSize: 24, lineHeight: 35 }]}>
                   {yuan(transfer.amountCents)}
                 </Text>
               </View>
-              <Text style={[ui.muted, { fontSize: 13, lineHeight: 19 }]}>
+              <Text style={[ui.muted, { fontSize: 12, lineHeight: 17 }]}>
                 请确认这笔转账已在应用外完成。 同账不会验证真实到账；仅整笔登记，不可撤销。
               </Text>
               <Field

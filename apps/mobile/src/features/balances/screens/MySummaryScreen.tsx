@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import Svg, { Path } from 'react-native-svg';
+import { Icon } from '@/components/Icon';
 import { Screen, ui } from '@/components/Screen';
 import { Touch } from '@/components/Touch';
 import { EmptyState, RequestState } from '@/components/Feedback';
@@ -11,7 +11,7 @@ import { CategoryIcon } from '@/features/expenses/components/CategoryIcon';
 import { categoryLabel } from '@/features/expenses/presentation';
 import { LedgerCover } from '@/features/ledgers/components/LedgerCover';
 import { yuan } from '@/features/ledgers/presentation';
-import { categoryColors, colors, radius, typeScale } from '@/theme/tokens';
+import { categoryColors, colors, iconSize, radius, typeScale } from '@/theme/tokens';
 import { balancesApi } from '../api';
 import { balancesKeys } from '../query-keys';
 import { periodFor, type PeriodMode } from '../period';
@@ -29,21 +29,6 @@ function percent(part: string, total: string) {
   if (t === 0n) return '0';
   const tenths = (BigInt(part) * 1000n + t / 2n) / t;
   return `${tenths / 10n}.${tenths % 10n}`;
-}
-
-function Chevron({ left = false, color }: { left?: boolean; color: string }) {
-  return (
-    <Svg width={18} height={18} viewBox="0 0 24 24">
-      <Path
-        d={left ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}
-        stroke={color}
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      />
-    </Svg>
-  );
 }
 
 export default function MySummaryScreen() {
@@ -105,7 +90,7 @@ export default function MySummaryScreen() {
             style={styles.step}
             onPress={() => setOffset((o) => o - 1)}
           >
-            <Chevron left color={colors.text} />
+            <Icon name="chevronLeft" size={iconSize.control} />
           </Touch>
           <Text style={styles.periodLabel}>{period.label}</Text>
           <Touch
@@ -115,7 +100,7 @@ export default function MySummaryScreen() {
             style={styles.step}
             onPress={() => setOffset((o) => o + 1)}
           >
-            <Chevron color={colors.text} />
+            <Icon name="chevronRight" size={iconSize.control} />
           </Touch>
         </View>
       )}
@@ -132,7 +117,7 @@ export default function MySummaryScreen() {
       ) : (
         <>
           <View style={styles.hero}>
-            <Text style={ui.caption}>我的支出</Text>
+            <Text style={ui.caption}>我应摊</Text>
             <Text style={ui.amount}>{yuan(summary.sharedCents)}</Text>
             <View style={styles.stats}>
               <View style={ui.grow}>
@@ -231,13 +216,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   segmentSelected: { backgroundColor: colors.surface },
-  segmentText: { ...typeScale.subhead, color: colors.muted },
+  segmentText: { ...typeScale.body, color: colors.muted },
   segmentTextSelected: { color: colors.text, fontWeight: '600' },
   period: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   step: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
@@ -246,14 +231,14 @@ const styles = StyleSheet.create({
   hero: {
     backgroundColor: colors.primarySoft,
     borderRadius: radius.xl,
-    padding: 20,
+    padding: 16,
     gap: 4,
   },
   stats: {
     flexDirection: 'row',
-    gap: 12,
-    marginTop: 12,
-    padding: 14,
+    gap: 10,
+    marginTop: 10,
+    padding: 16,
     borderRadius: radius.lg,
     backgroundColor: 'rgba(255,255,255,0.7)',
   },
@@ -265,11 +250,11 @@ const styles = StyleSheet.create({
   },
   section: { gap: 10 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tile: { flexBasis: '45%', flexGrow: 1, borderRadius: radius.lg, padding: 14, gap: 6 },
-  tileLabel: { ...typeScale.subhead, color: colors.text, fontWeight: '600' },
+  tile: { flexBasis: '45%', flexGrow: 1, borderRadius: radius.lg, padding: 16, gap: 6 },
+  tileLabel: { ...typeScale.body, color: colors.text, fontWeight: '600' },
   tileAmount: { ...typeScale.title, color: colors.text, fontVariant: ['tabular-nums'] },
   list: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingHorizontal: 16 },
-  row: { minHeight: 64, paddingVertical: 12, justifyContent: 'center' },
+  row: { minHeight: 64, paddingVertical: 10, justifyContent: 'center' },
   rowBorder: { borderTopWidth: 1, borderColor: colors.border },
   rowAmount: {
     ...typeScale.body,

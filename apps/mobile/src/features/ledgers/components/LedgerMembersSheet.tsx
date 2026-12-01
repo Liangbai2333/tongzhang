@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
   row: {
     minHeight: 52,
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 16,
@@ -117,5 +117,5 @@ const styles = StyleSheet.create({
   name: { flex: 1, fontSize: 15, lineHeight: 22, color: colors.text },
   role: { fontSize: 15, lineHeight: 22, color: colors.text },
   refresh: { minWidth: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  refreshLabel: { fontSize: 13, lineHeight: 19, color: colors.muted },
+  refreshLabel: { fontSize: 12, lineHeight: 17, color: colors.muted },
 });

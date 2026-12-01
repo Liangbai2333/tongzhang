@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, StyleSheet, Switch, Text, View } from 'react-native';
+import { BackHandler, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { MAX_AI_DRAFT_TEXT_LENGTH, parseExpenseDraftBodySchema } from '@tongzhang/contracts';
 import { Button } from '@/components/Button';
-import { Field } from '@/components/Field';
+import { Touch } from '@/components/Touch';
 import { InlineError } from '@/components/Feedback';
 import { Sheet } from '@/components/Sheet';
 import { ui } from '@/components/Screen';
-import { colors } from '@/theme/tokens';
+import { Icon } from '@/components/Icon';
+import { colors, iconSize, radius, typeScale } from '@/theme/tokens';
 import {
   aiDraftErrorFeedback,
   applyExpenseDraftToForm,
@@ -27,12 +28,16 @@ type AiDraftSheetProps = {
   uploadReceipt: () => Promise<string | null | undefined>;
   onApplyDraft: (applied: AppliedExpenseDraft) => void;
   onRefreshLedger?: () => void;
+  /** Offered when no receipt is attached yet: pick one from the camera or album. */
+  onPickReceipt?: (camera: boolean) => void;
+  /** Where "手动填写" leads once AI is unavailable; defaults to just closing. */
+  onManual?: () => void;
   onClose: () => void;
 };
 
 /**
- * In-page AI draft helper sheet (A31).
- * Only prefills editable ExpenseForm state; never persists or calls A13 createExpense.
+ * AI draft sheet (A31). It only produces a draft for the editable record form; it never persists
+ * or calls A13 createExpense, so the user always reviews and saves by hand.
  */
 export function AiDraftSheet({
   visible,
@@ -43,12 +48,15 @@ export function AiDraftSheet({
   uploadReceipt,
   onApplyDraft,
   onRefreshLedger,
+  onPickReceipt,
+  onManual,
   onClose,
 }: AiDraftSheetProps) {
   const [text, setText] = useState('');
   const [includeReceipt, setIncludeReceipt] = useState(true);
   const [status, setStatus] = useState<AiDraftStatus>('idle');
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [focused, setFocused] = useState(false);
   const [feedback, setFeedback] = useState<AiDraftErrorFeedback | null>(null);
   const locked = useRef(false);
   const mounted = useRef(true);
@@ -76,7 +84,7 @@ export function AiDraftSheet({
     const trimmed = text.trim();
     const shouldUseReceipt = includeReceipt && hasReceipt;
     if (!trimmed && !shouldUseReceipt) {
-      setValidationError('请输入记账文本，或在表单中选择收据图片后再解析。');
+      setValidationError('请描述这笔消费，或附上一张收据。');
       return;
     }
 
@@ -133,34 +141,70 @@ export function AiDraftSheet({
   return (
     <Sheet
       visible={visible}
-      title="AI 辅助填写"
+      title="AI 记一笔"
       variant="members"
       onClose={() => {
         if (!busy) onClose();
       }}
     >
-      <Text style={ui.caption}>
-        输入一句话消费描述或结合已选收据生成草稿。草稿仅回填当前表单，不会直接入账，需核对后手动点击「保存消费」。
-      </Text>
-      <Field
-        label="消费描述"
-        placeholder="例如：昨晚小安请大家吃火锅花了 120 元，4 个人均分"
-        value={text}
-        maxLength={MAX_AI_DRAFT_TEXT_LENGTH}
-        multiline
-        editable={!busy}
-        onChangeText={(value) => {
-          setText(value);
-          setValidationError(null);
-          if (feedback?.kind === 'validation') setFeedback(null);
-        }}
-      />
+      <Text style={ui.caption}>AI 只帮你填表，核对后由你保存。</Text>
+      <View style={[s.composer, focused && s.composerFocused]}>
+        <TextInput
+          accessibilityLabel="消费描述"
+          placeholder="描述这笔消费：买了什么、多少钱、谁付的"
+          placeholderTextColor={colors.muted}
+          value={text}
+          maxLength={MAX_AI_DRAFT_TEXT_LENGTH}
+          multiline
+          editable={!busy}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          onChangeText={(value) => {
+            setText(value);
+            setValidationError(null);
+            if (feedback?.kind === 'validation') setFeedback(null);
+          }}
+          style={s.input}
+        />
+        <View style={s.toolbar}>
+          {hasReceipt ? (
+            <View style={s.receiptChip}>
+              <Icon name="image" size={iconSize.inline} color={colors.success} />
+              <Text style={s.receiptChipText}>已附收据</Text>
+            </View>
+          ) : (
+            onPickReceipt && (
+              <>
+                <Touch
+                  accessibilityLabel="拍收据"
+                  hitSlop={6}
+                  disabled={busy}
+                  style={s.tool}
+                  onPress={() => onPickReceipt(true)}
+                >
+                  <Icon name="camera" size={iconSize.control} />
+                </Touch>
+                <Touch
+                  accessibilityLabel="从相册选择"
+                  hitSlop={6}
+                  disabled={busy}
+                  style={s.tool}
+                  onPress={() => onPickReceipt(false)}
+                >
+                  <Icon name="image" size={iconSize.control} />
+                </Touch>
+              </>
+            )
+          )}
+          <View style={ui.grow} />
+          <Text style={ui.caption}>
+            {text.length}/{MAX_AI_DRAFT_TEXT_LENGTH}
+          </Text>
+        </View>
+      </View>
       {hasReceipt && (
         <View style={s.receiptToggle}>
-          <View style={ui.grow}>
-            <Text style={ui.strong}>附带当前已选收据图片解析</Text>
-            <Text style={ui.caption}>解析时将复用已选收据，保存消费时不会重复上传。</Text>
-          </View>
+          <Text style={[ui.body, ui.grow]}>附带收据一起识别</Text>
           <Switch
             accessibilityLabel="附带收据图片解析"
             value={includeReceipt}
@@ -189,8 +233,13 @@ export function AiDraftSheet({
         <Button
           compact
           title={
-            feedback?.manualRetryAllowed ? (feedback.actionLabel ?? '手动重试解析') : '生成消费草稿'
+            busy
+              ? 'AI 正在识别…'
+              : feedback?.manualRetryAllowed
+                ? (feedback.actionLabel ?? '手动重试解析')
+                : '识别并填写'
           }
+          icon={busy ? undefined : <Icon name="sparkle" size={iconSize.control} />}
           loading={busy}
           onPress={() => {
             void parse();
@@ -199,23 +248,62 @@ export function AiDraftSheet({
       )}
       <Button
         compact
-        title={feedback?.kind === 'unavailable' ? '改用手填' : '取消'}
+        title={feedback?.kind === 'unavailable' ? '手动填写' : '取消'}
         variant="quiet"
         disabled={busy}
-        onPress={onClose}
+        onPress={feedback?.kind === 'unavailable' && onManual ? onManual : onClose}
       />
     </Sheet>
   );
 }
 
 const s = StyleSheet.create({
+  composer: {
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.background,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 6,
+    gap: 6,
+  },
+  composerFocused: { borderColor: colors.primary, backgroundColor: colors.surface },
+  input: {
+    ...typeScale.body,
+    minHeight: 68,
+    color: colors.text,
+    textAlignVertical: 'top',
+    padding: 0,
+  },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  tool: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  receiptChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.sm,
+    backgroundColor: colors.mint,
+  },
+  receiptChipText: { ...typeScale.caption, fontWeight: '600', color: colors.success },
   receiptToggle: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
     backgroundColor: colors.background,
-    borderRadius: 14,
-    paddingHorizontal: 14,
+    borderRadius: radius.md,
+    paddingHorizontal: 16,
     paddingVertical: 10,
   },
 });

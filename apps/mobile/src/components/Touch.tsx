@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import {
   Animated,
   Pressable,
+  StyleSheet,
   type PressableProps,
   type StyleProp,
   type ViewStyle,
@@ -14,8 +15,23 @@ type Props = Omit<PressableProps, 'style' | 'children'> & {
   children: React.ReactNode;
 };
 
+/** Styles that lay out children; they must reach the animated wrapper that holds them. */
+const contentKeys = [
+  'flexDirection',
+  'flexWrap',
+  'gap',
+  'rowGap',
+  'columnGap',
+  'alignItems',
+  'justifyContent',
+] as const;
+
 /** Shared, small press response. Animation never owns navigation or form state. */
 export function Touch({ style, children, onPressIn, onPressOut, ...props }: Props) {
+  const flat = StyleSheet.flatten(style) ?? {};
+  const content: ViewStyle = {};
+  for (const key of contentKeys)
+    if (flat[key] !== undefined) Object.assign(content, { [key]: flat[key] });
   const scale = useRef(new Animated.Value(1)).current;
   const reduced = useReducedMotion();
   const animate = (value: number) =>
@@ -38,7 +54,7 @@ export function Touch({ style, children, onPressIn, onPressOut, ...props }: Prop
       }}
       style={({ pressed }) => [style, { opacity: props.disabled ? 0.45 : pressed ? 0.78 : 1 }]}
     >
-      <Animated.View style={{ transform: [{ scale }] }}>{children}</Animated.View>
+      <Animated.View style={[content, { transform: [{ scale }] }]}>{children}</Animated.View>
     </Pressable>
   );
 }

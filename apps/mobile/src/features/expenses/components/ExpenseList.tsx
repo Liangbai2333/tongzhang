@@ -98,7 +98,7 @@ export function ExpenseList({
     else days.push({ date: row.occurredOn, rows: [row] });
   }
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: 10 }}>
       <View style={ui.between}>
         <Text style={ui.heading}>消费流水</Text>
         <Touch
@@ -215,7 +215,7 @@ export function ExpenseList({
           </View>
         </Touch>
         {range && (
-          <View style={{ gap: 12 }}>
+          <View style={{ gap: 10 }}>
             <Field
               label="开始日期 YYYY-MM-DD"
               value={draft.from ?? ''}
@@ -301,16 +301,16 @@ export function ExpenseList({
 const s = StyleSheet.create({
   filterChip: {
     minHeight: 32,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     borderRadius: 16,
     backgroundColor: colors.surface,
     justifyContent: 'center',
   },
-  filterText: { ...typeScale.subhead, color: colors.text },
-  day: { gap: 8 },
+  filterText: { ...typeScale.body, color: colors.text },
+  day: { gap: 10 },
   dayLabel: { ...typeScale.caption, color: colors.muted, paddingHorizontal: 4 },
   list: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingHorizontal: 16 },
-  expense: { minHeight: 68, paddingVertical: 14, justifyContent: 'center' },
+  expense: { minHeight: 68, paddingVertical: 16, justifyContent: 'center' },
   amount: {
     ...typeScale.body,
     fontWeight: '600',
@@ -318,14 +318,14 @@ const s = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   border: { borderTopWidth: 1, borderColor: colors.border },
-  options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  options: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   dateChoice: { minHeight: 52, borderRadius: 16, paddingHorizontal: 16, justifyContent: 'center' },
   payerPill: {
     flex: 1,
     flexBasis: 80,
     minHeight: 44,
     borderRadius: 16,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     justifyContent: 'center',
   },
   pill: {

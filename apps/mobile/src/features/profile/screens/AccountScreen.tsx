@@ -8,13 +8,14 @@ import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { Sheet } from '@/components/Sheet';
 import { Touch } from '@/components/Touch';
+import { Icon } from '@/components/Icon';
 import { InlineError, requestErrorMessage } from '@/components/Feedback';
 import { useOnlineQuery } from '@/lib/use-online-query';
 import { FigmaAsset } from '@/icons/FigmaAsset';
 import { profileAssets } from '@/icons/profile-assets';
 import { useAuth } from '@/providers/AuthProvider';
 import { ledgersApi, ledgersKeys } from '@/features/ledgers';
-import { colors } from '@/theme/tokens';
+import { colors, iconSize, radius, typeScale } from '@/theme/tokens';
 import { profileApi } from '../api';
 import { DocumentBody } from '../components/DocumentSheet';
 import { NotificationsSheet } from '../components/NotificationsSheet';
@@ -165,76 +166,56 @@ export default function AccountScreen() {
           : undefined
       }
     >
-      <View style={[ui.card, styles.profile]}>
-        <View style={ui.row}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{initial}</Text>
-          </View>
-          <View style={[ui.grow, styles.identity]}>
-            <Text numberOfLines={1} style={styles.name}>
-              {user.username}
-            </Text>
-            <Text selectable numberOfLines={1} style={styles.caption}>
-              {user.email}
-            </Text>
-          </View>
+      <Touch
+        accessibilityLabel="账户信息"
+        accessibilityHint="查看和修改用户名"
+        disabled={busy}
+        onPress={openAccount}
+        style={styles.profile}
+      >
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>{initial}</Text>
         </View>
-        <View style={ui.divider} />
-        <Text style={styles.tagline}>每一笔共同消费，都有清楚的记录。</Text>
-      </View>
+        <View style={ui.grow}>
+          <Text numberOfLines={1} style={styles.name}>
+            {user.username}
+          </Text>
+          <Text selectable numberOfLines={1} style={ui.caption}>
+            {user.email}
+          </Text>
+        </View>
+        <Icon name="chevronRight" size={iconSize.control} color={colors.muted} />
+      </Touch>
       <View style={styles.stats}>
         {(
           [
-            {
-              key: 'current',
-              entry: current,
-              label: '我参与的账本',
-              highlight: true,
-              view: 'current',
-            },
-            {
-              key: 'history',
-              entry: history,
-              label: '历史账本',
-              highlight: false,
-              view: 'archived',
-            },
+            { key: 'current', entry: current, label: '当前账本', view: 'current' },
+            { key: 'history', entry: history, label: '已归档账本', view: 'archived' },
           ] as const
         ).map((stat) => (
           <Touch
             key={stat.key}
             accessibilityLabel={`${stat.label} ${countText(stat.entry, (count) => count)}`}
-            accessibilityHint={stat.view === 'archived' ? '打开历史账本' : '打开账本列表'}
+            accessibilityHint={stat.view === 'archived' ? '打开已归档账本' : '打开账本列表'}
             disabled={busy}
             onPress={() => router.navigate({ pathname: '/ledgers', params: { view: stat.view } })}
-            style={[styles.stat, stat.highlight && styles.statHighlight]}
+            style={styles.stat}
           >
-            <View style={styles.statContent}>
-              <Text style={styles.statValue}>{stat.entry.count ?? '–'}</Text>
-              <View style={styles.statLabel}>
-                <Text style={styles.caption}>{stat.label}</Text>
-                <FigmaAsset asset={profileAssets.chevron} />
-              </View>
+            <Text style={styles.statValue}>{stat.entry.count ?? '–'}</Text>
+            <View style={styles.statLabel}>
+              <Text style={ui.caption}>{stat.label}</Text>
+              <Icon name="chevronRight" size={iconSize.inline} color={colors.muted} />
             </View>
           </Touch>
         ))}
       </View>
       <MenuGroup
-        title="账号设置"
         disabled={busy}
         items={[
-          {
-            key: 'account',
-            title: '账户信息',
-            icon: profileAssets.user,
-            value: user.username,
-            onPress: openAccount,
-          },
           {
             key: 'notifications',
             title: '站内提醒',
             icon: profileAssets.bell,
-            value: '待还催还',
             onPress: () => setPanel({ kind: 'notifications' }),
           },
           {
@@ -389,36 +370,32 @@ function ReadonlyField({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingTop: 4, paddingBottom: 8, gap: 10 },
-  profile: { gap: 12 },
+  content: { paddingTop: 4, paddingBottom: 10, gap: 16 },
+  profile: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 10 },
   avatar: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: colors.primarySoft,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { fontSize: 24, lineHeight: 35, fontWeight: '700', color: colors.text },
-  identity: { gap: 4 },
-  name: { fontSize: 18, lineHeight: 26, fontWeight: '700', color: colors.text },
-  caption: { fontSize: 12, lineHeight: 17, color: colors.muted },
-  tagline: { fontSize: 13, lineHeight: 21, color: colors.muted },
-  stats: { flexDirection: 'row', gap: 12 },
-  stat: { flex: 1, padding: 16, borderRadius: 16, backgroundColor: colors.surface },
-  statContent: { alignItems: 'center', gap: 4 },
+  avatarText: { ...typeScale.title, color: colors.text },
+  name: { ...typeScale.title, color: colors.text },
+  caption: { ...typeScale.caption, color: colors.muted },
+  stats: { flexDirection: 'row', gap: 10 },
+  stat: { flex: 1, padding: 16, gap: 4, borderRadius: radius.lg, backgroundColor: colors.surface },
   statLabel: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  statHighlight: { backgroundColor: colors.primarySoft },
-  statValue: {
-    fontSize: 18,
-    lineHeight: 26,
-    fontWeight: '700',
-    color: colors.text,
-    fontVariant: ['tabular-nums'],
+  statValue: { ...typeScale.title, color: colors.text, fontVariant: ['tabular-nums'] },
+  logout: {
+    minHeight: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
   },
-  logout: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  logoutText: { fontSize: 15, lineHeight: 22, color: colors.danger },
-  accountHead: { alignItems: 'center', gap: 12, paddingVertical: 8 },
+  logoutText: { ...typeScale.body, color: colors.danger },
+  accountHead: { alignItems: 'center', gap: 10, paddingVertical: 10 },
   field: { gap: 6 },
   fieldBox: {
     minHeight: 48,
@@ -429,11 +406,11 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  savedHint: { fontSize: 13, lineHeight: 19, color: colors.success },
+  savedHint: { fontSize: 12, lineHeight: 17, color: colors.success },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
     minHeight: 52,
     paddingVertical: 4,
   },

@@ -129,18 +129,18 @@ export function RemindTransferSheet({
         style={{
           backgroundColor: colors.background,
           borderRadius: 12,
-          padding: 12,
+          padding: 10,
           gap: 6,
         }}
       >
-        <Text style={[ui.strong, { fontSize: 17, lineHeight: 25, fontWeight: '700' }]}>
+        <Text style={[ui.strong, { fontSize: 19, lineHeight: 28, fontWeight: '700' }]}>
           {name(transfer.payerMemberId)} → {name(transfer.payeeMemberId)}
         </Text>
-        <Text style={[ui.heading, { fontSize: 22, lineHeight: 32 }]}>
+        <Text style={[ui.heading, { fontSize: 24, lineHeight: 35 }]}>
           {yuan(transfer.amountCents)}
         </Text>
       </View>
-      <Text style={[ui.muted, { fontSize: 13, lineHeight: 19 }]}>
+      <Text style={[ui.muted, { fontSize: 12, lineHeight: 17 }]}>
         将向付款人发送站内待还提醒，不会改变消费、转账金额或账本版本。同一笔转账 6
         小时内仅可催还一次。
       </Text>

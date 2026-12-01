@@ -24,7 +24,7 @@ export function SettledSummary({
         <Text style={s.caption}>本次账本总支出</Text>
         <Text style={s.amount}>{yuan(total)}</Text>
       </View>
-      <View style={[ui.row, { flexWrap: 'wrap', gap: 8, marginTop: 2 }]}>
+      <View style={[ui.row, { flexWrap: 'wrap', gap: 10, marginTop: 2 }]}>
         <View style={s.stat}>
           <FigmaAsset asset={completionAssets.transferDot} />
           <Text style={s.statText}>{transfers} 笔转账</Text>
@@ -41,8 +41,8 @@ const s = StyleSheet.create({
   hero: {
     backgroundColor: colors.mint,
     borderRadius: 24,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     gap: 6,
   },
   check: {
@@ -53,9 +53,9 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  title: { color: colors.text, fontSize: 22, fontWeight: '700', lineHeight: 30 },
-  caption: { color: colors.success, fontSize: 11, lineHeight: 16, letterSpacing: 0.5 },
-  amount: { color: colors.text, fontSize: 32, lineHeight: 42, fontWeight: '700' },
+  title: { color: colors.text, fontSize: 24, fontWeight: '700', lineHeight: 35 },
+  caption: { color: colors.success, fontSize: 12, lineHeight: 17, letterSpacing: 0.5 },
+  amount: { color: colors.text, fontSize: 31, lineHeight: 45, fontWeight: '700' },
   statText: { color: colors.text, fontSize: 12, lineHeight: 17, fontWeight: '700' },
   stat: {
     flexDirection: 'row',
@@ -64,7 +64,7 @@ const s = StyleSheet.create({
     backgroundColor: colors.surface,
     opacity: 0.85,
     borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
   },
 });

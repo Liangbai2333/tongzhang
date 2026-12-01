@@ -16,21 +16,30 @@ export const colors = {
   success: '#236B52',
   warning: '#81551F',
 } as const;
-export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
+/** Golden-ratio spacing: each step is ~1.618x the previous, anchored at 16. */
+export const spacing = { xxs: 4, xs: 6, sm: 10, md: 16, lg: 26, xl: 42 } as const;
+/** Page gutter + card padding = 26 + 16 = 42, the next spacing step. */
+export const layout = {
+  gutter: spacing.lg,
+  cardPadding: spacing.md,
+  sectionGap: spacing.lg,
+} as const;
+/** Glyph sizes: inline with text, standalone controls, and the tab bar. Tiles are 42 with a 16 glyph (42/φ²). */
+export const iconSize = { inline: 14, control: 16, tab: 22, tile: 42 } as const;
 /** sm: chips and small tiles; md: inputs and buttons; lg: cards; xl: sheets and hero cards. */
 export const radius = { sm: 12, md: 16, lg: 20, xl: 24 } as const;
 export const motion = { press: 120, change: 200, sheet: 280 } as const;
 
 /**
- * The only text sizes in the app. Line heights are ~1.4x for mixed CJK/Latin text; money uses
- * tabular figures so amounts in a column line up.
+ * The only text sizes: a √φ (~1.272) scale from 15. Line heights are 1.45x for mixed CJK/Latin
+ * text; money uses tabular figures so amounts in a column line up.
  */
 export const typeScale = {
-  display: { fontSize: 32, lineHeight: 40, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  title: { fontSize: 22, lineHeight: 30, fontWeight: '700' },
-  heading: { fontSize: 17, lineHeight: 24, fontWeight: '600' },
+  hero: { fontSize: 39, lineHeight: 48, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  display: { fontSize: 31, lineHeight: 40, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  title: { fontSize: 24, lineHeight: 34, fontWeight: '700' },
+  heading: { fontSize: 19, lineHeight: 27, fontWeight: '600' },
   body: { fontSize: 15, lineHeight: 22 },
-  subhead: { fontSize: 14, lineHeight: 20 },
   caption: { fontSize: 12, lineHeight: 17 },
 } as const satisfies Record<string, TextStyle>;
 

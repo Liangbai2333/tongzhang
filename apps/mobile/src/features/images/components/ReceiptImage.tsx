@@ -52,7 +52,7 @@ export function AuthorizedImage({
               void query.refetch();
             }}
           >
-            <Text style={{ color: colors.muted, fontSize: 10 }}>重试</Text>
+            <Text style={{ color: colors.muted, fontSize: 12 }}>重试</Text>
           </Touch>
         ) : (
           <ActivityIndicator size="small" color={colors.muted} />

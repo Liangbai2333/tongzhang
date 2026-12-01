@@ -65,9 +65,9 @@ export default function ConnectionScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.lg, gap: spacing.md },
-  eyebrow: { color: colors.muted, fontSize: 11, letterSpacing: 1.5, marginTop: spacing.xl },
-  title: { color: colors.text, fontSize: 40, fontWeight: '700' },
-  subtitle: { color: colors.muted, fontSize: 18, marginBottom: spacing.md },
+  eyebrow: { color: colors.muted, fontSize: 12, letterSpacing: 1.5, marginTop: spacing.xl },
+  title: { color: colors.text, fontSize: 39, fontWeight: '700' },
+  subtitle: { color: colors.muted, fontSize: 19, marginBottom: spacing.md },
   card: {
     backgroundColor: colors.surface,
     padding: spacing.lg,
@@ -76,9 +76,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  label: { color: colors.muted, fontSize: 14 },
-  status: { color: colors.success, fontSize: 20, fontWeight: '600' },
-  body: { color: colors.text, fontSize: 14, lineHeight: 22 },
-  error: { color: colors.danger, fontSize: 14, lineHeight: 22 },
-  note: { color: colors.muted, fontSize: 13, lineHeight: 20 },
+  label: { color: colors.muted, fontSize: 15 },
+  status: { color: colors.success, fontSize: 19, fontWeight: '600' },
+  body: { color: colors.text, fontSize: 15, lineHeight: 22 },
+  error: { color: colors.danger, fontSize: 15, lineHeight: 22 },
+  note: { color: colors.muted, fontSize: 12, lineHeight: 17 },
 });

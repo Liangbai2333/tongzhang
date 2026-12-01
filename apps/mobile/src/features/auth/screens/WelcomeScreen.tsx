@@ -66,7 +66,7 @@ export default function WelcomeScreen() {
         <Text style={styles.headline}>一起花的钱，{'\n'}一本账算清。</Text>
         <Text style={ui.muted}>多人记账，灵活分摊，轻松结清。</Text>
       </View>
-      <View style={{ gap: 8 }}>
+      <View style={{ gap: 10 }}>
         <Button title="开始使用" onPress={() => router.push('/register')} />
         <Touch onPress={() => router.push('/login')} style={styles.login}>
           <Text style={ui.muted}>
@@ -78,7 +78,7 @@ export default function WelcomeScreen() {
   );
 }
 const styles = StyleSheet.create({
-  content: { paddingTop: 20, gap: 20 },
+  content: { paddingTop: 16, gap: 16 },
   logo: {
     backgroundColor: colors.primarySoft,
     width: 40,
@@ -87,8 +87,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  brand: { fontWeight: '700', fontSize: 20, lineHeight: 26, color: colors.text },
-  wordmark: { color: colors.muted, fontSize: 11, lineHeight: 17 },
+  brand: { fontWeight: '700', fontSize: 19, lineHeight: 28, color: colors.text },
+  wordmark: { color: colors.muted, fontSize: 12, lineHeight: 17 },
   artSpace: { flex: 1, minHeight: 350, alignItems: 'center', justifyContent: 'center' },
   art: { width: 345, height: 388 },
   position: { position: 'absolute' },
@@ -96,12 +96,12 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 255,
     top: 185,
-    fontSize: 18,
-    lineHeight: 24,
+    fontSize: 19,
+    lineHeight: 28,
     fontWeight: '700',
     color: colors.text,
   },
-  copy: { gap: 8 },
-  headline: { fontSize: 28, lineHeight: 38, fontWeight: '700', color: colors.text },
+  copy: { gap: 10 },
+  headline: { fontSize: 31, lineHeight: 45, fontWeight: '700', color: colors.text },
   login: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
 });

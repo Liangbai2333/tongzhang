@@ -14,6 +14,7 @@ import { Field } from '@/components/Field';
 import { Button } from '@/components/Button';
 import { Sheet } from '@/components/Sheet';
 import { Touch } from '@/components/Touch';
+import { useToast } from '@/components/Toast';
 import { InlineError, requestErrorMessage } from '@/components/Feedback';
 import { useIdempotentWrite } from '@/lib/use-idempotent-write';
 import { useReceipt } from '@/features/images/use-receipt';
@@ -24,6 +25,7 @@ import { colors, radius, typeScale } from '@/theme/tokens';
 import { CategoryIcon } from './CategoryIcon';
 import { expensesApi } from '../api';
 import {
+  categoryLabel,
   categories,
   expenseCents,
   expenseWriteConflict,
@@ -41,7 +43,7 @@ import { ChoiceSheet } from './ChoiceSheet';
 import { DateSheet } from './DateSheet';
 import { SplitEditorSheet } from './SplitEditorSheet';
 import { ExpenseRow, MemberAvatar, expenseStyles } from './ExpenseUI';
-import { AiDraftSheet } from './AiDraftSheet';
+import { takeDraft } from '../draft-handoff';
 import type { AppliedExpenseDraft } from '../ai-draft';
 
 type ExpenseFormProps = {
@@ -51,7 +53,6 @@ type ExpenseFormProps = {
   onCancel?: () => void;
   onSaved?: (saved: ExpenseDetail) => void;
   onConflictRefresh?: (kind: ExpenseWriteConflict['kind']) => void;
-  onRefreshLedger?: () => void;
 };
 
 export function ExpenseForm({
@@ -61,7 +62,6 @@ export function ExpenseForm({
   onCancel,
   onSaved,
   onConflictRefresh,
-  onRefreshLedger,
 }: ExpenseFormProps) {
   const editing = expense !== undefined;
   const client = useQueryClient();
@@ -74,6 +74,7 @@ export function ExpenseForm({
   );
   const initialDate = useRef(expense ? expense.occurredOn : today());
   const initialAmount = useRef(expense ? formatYuan(BigInt(expense.amountCents)) : '');
+  const toast = useToast();
   const [title, setTitle] = useState(expense?.title ?? '');
   const [amount, setAmount] = useState(initialAmount.current);
   const [category, setCategory] = useState<Category>(expense?.category ?? 'DINING');
@@ -84,9 +85,9 @@ export function ExpenseForm({
   const [existingReceiptId, setExistingReceiptId] = useState<string | null>(
     expense?.receiptImageId ?? null,
   );
-  const [panel, setPanel] = useState<
-    'payer' | 'date' | 'split' | 'receipt' | 'discard' | 'ai-draft' | null
-  >(null);
+  const [panel, setPanel] = useState<'payer' | 'date' | 'split' | 'receipt' | 'discard' | null>(
+    null,
+  );
   const [draftApplied, setDraftApplied] = useState(false);
   const [draftWarnings, setDraftWarnings] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -166,7 +167,8 @@ export function ExpenseForm({
     let parsedUpdateBody: ReturnType<typeof updateExpenseBodySchema.safeParse>['data'];
     try {
       const raw = {
-        title: title.trim(),
+        // An unnamed expense is named after its category, so amount + category is enough.
+        title: title.trim() || categoryLabel(category),
         amountCents: expenseCents(amount).toString(),
         category,
         occurredOn: date,
@@ -213,6 +215,7 @@ export function ExpenseForm({
         );
         if (result) {
           void client.invalidateQueries({ queryKey: ['user', userId] });
+          toast('已保存修改');
           onSaved?.(result.data);
         }
       } else if (parsedBody) {
@@ -225,6 +228,7 @@ export function ExpenseForm({
         );
         if (result) {
           void client.invalidateQueries({ queryKey: ['user', userId] });
+          toast('已记一笔');
           if (onSaved) onSaved(result.data);
           else
             router.replace({
@@ -252,6 +256,13 @@ export function ExpenseForm({
     setError(null);
     setPanel(null);
   }
+  // A draft handed over from the ledger page's AI entry opens the form already filled in.
+  useEffect(() => {
+    if (editing) return;
+    const draft = takeDraft(ledger.id);
+    if (draft) applyDraft(draft);
+    // Only on open; later edits belong to the user.
+  }, []);
   const hasReceipt = Boolean(receipt.value || existingReceiptId);
   return (
     <>
@@ -314,6 +325,27 @@ export function ExpenseForm({
           </>
         }
       >
+        {draftApplied && (
+          <View style={s.draftNotice}>
+            <View style={s.draftNoticeHeader}>
+              <Text accessibilityLiveRegion="polite" numberOfLines={1} style={s.draftNoticeTitle}>
+                AI 草稿已回填，请核对后手动点击「保存消费」
+              </Text>
+              <Touch
+                accessibilityRole="button"
+                accessibilityLabel="收起草稿提示"
+                onPress={() => setDraftApplied(false)}
+              >
+                <Text style={ui.caption}>收起</Text>
+              </Touch>
+            </View>
+            {draftWarnings.map((warning, index) => (
+              <Text key={`${index}-${warning}`} style={s.draftWarning}>
+                · {warning}
+              </Text>
+            ))}
+          </View>
+        )}
         <View style={s.amountCard}>
           <Text style={expenseStyles.label}>消费金额</Text>
           <View style={s.amountRow}>
@@ -333,56 +365,13 @@ export function ExpenseForm({
           </View>
           <Text style={s.hint}>金额须大于 0，最多两位小数</Text>
         </View>
-        {!editing && (
-          <View style={s.aiCard}>
-            <Touch
-              accessibilityLabel="AI 生成草稿"
-              disabled={disabled}
-              style={s.aiEntry}
-              onPress={() => open('ai-draft')}
-            >
-              <View style={ui.between}>
-                <View style={ui.grow}>
-                  <Text style={s.aiTitle}>AI 辅助填写</Text>
-                  <Text style={ui.caption}>说一句话或拍收据，自动填好表单</Text>
-                </View>
-                <Text style={s.aiAction}>生成草稿</Text>
-              </View>
-            </Touch>
-            {draftApplied && (
-              <View style={s.draftNotice}>
-                <View style={s.draftNoticeHeader}>
-                  <Text
-                    accessibilityLiveRegion="polite"
-                    numberOfLines={1}
-                    style={s.draftNoticeTitle}
-                  >
-                    AI 草稿已回填，请核对后手动点击「保存消费」
-                  </Text>
-                  <Touch
-                    accessibilityRole="button"
-                    accessibilityLabel="收起草稿提示"
-                    onPress={() => setDraftApplied(false)}
-                  >
-                    <Text style={ui.caption}>收起</Text>
-                  </Touch>
-                </View>
-                {draftWarnings.map((warning, index) => (
-                  <Text key={`${index}-${warning}`} style={s.draftWarning}>
-                    · {warning}
-                  </Text>
-                ))}
-              </View>
-            )}
-          </View>
-        )}
         <Field
           label="消费名称"
           value={title}
           maxLength={60}
           editable={!disabled}
           onChangeText={setTitle}
-          placeholder="这笔钱花在了哪里？"
+          placeholder={`选填，默认「${categoryLabel(category)}」`}
           trailingIcon={expenseAssets.edit}
           variant="compact"
         />
@@ -569,28 +558,6 @@ export function ExpenseForm({
             existingReceiptId && <ReceiptImage imageId={existingReceiptId} />
           )}
         </Sheet>
-        {!editing && (
-          <AiDraftSheet
-            visible={panel === 'ai-draft'}
-            ledger={ledger}
-            referenceDate={date}
-            currentValues={{
-              title,
-              amount,
-              category,
-              date,
-              payer,
-              note,
-              split,
-              existingReceiptId,
-            }}
-            hasSelectedReceipt={receipt.value !== null}
-            uploadReceipt={receipt.upload}
-            onApplyDraft={applyDraft}
-            onRefreshLedger={onRefreshLedger}
-            onClose={() => setPanel(null)}
-          />
-        )}
         <Sheet
           visible={panel === 'discard'}
           title={editing ? '放弃未保存的修改？' : '放弃未保存的消费？'}
@@ -609,30 +576,24 @@ export function ExpenseForm({
 }
 
 const s = StyleSheet.create({
-  aiCard: { backgroundColor: colors.primarySoft, borderRadius: radius.lg, gap: 8 },
-  aiEntry: { minHeight: 56, paddingHorizontal: 16, paddingVertical: 10, justifyContent: 'center' },
-  aiTitle: { ...typeScale.subhead, fontWeight: '600', color: colors.text },
-  aiAction: { ...typeScale.subhead, fontWeight: '600', color: colors.warning },
   categoryCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     padding: 16,
-    gap: 12,
+    gap: 10,
   },
   categoryGrid: { flexDirection: 'row', gap: 2 },
   categoryOption: { flex: 1, borderRadius: radius.sm },
-  categoryInner: { alignItems: 'center', gap: 4, paddingVertical: 8 },
+  categoryInner: { alignItems: 'center', gap: 4, paddingVertical: 10 },
   categorySelected: { backgroundColor: colors.primarySoft },
   categoryLabel: { ...typeScale.caption, color: colors.muted },
   categoryLabelSelected: { color: colors.text, fontWeight: '600' },
   draftNotice: {
-    backgroundColor: colors.surface,
-    borderRadius: 14,
-    paddingHorizontal: 10,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.lg,
+    paddingHorizontal: 16,
     paddingVertical: 10,
     gap: 4,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   draftNoticeHeader: {
     flexDirection: 'row',
@@ -643,19 +604,19 @@ const s = StyleSheet.create({
   draftNoticeTitle: {
     flex: 1,
     fontSize: 12,
-    lineHeight: 18,
+    lineHeight: 17,
     fontWeight: '700',
     color: colors.warning,
   },
   draftWarning: {
     fontSize: 12,
-    lineHeight: 18,
+    lineHeight: 17,
     color: colors.text,
   },
   amountCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.xl,
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingVertical: 16,
     gap: 4,
   },
@@ -664,15 +625,15 @@ const s = StyleSheet.create({
   amount: {
     flex: 1,
     minWidth: 0,
-    fontSize: 44,
-    lineHeight: 53,
+    fontSize: 39,
+    lineHeight: 57,
     fontWeight: '700',
     padding: 0,
     color: colors.text,
   },
   hint: { ...typeScale.caption, color: colors.muted },
   splitBadge: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     color: colors.warning,
     backgroundColor: colors.primarySoft,
@@ -680,9 +641,9 @@ const s = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 10,
   },
-  summary: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  receiptButton: { flex: 1, paddingHorizontal: 8 },
-  receipt: { backgroundColor: colors.primarySoft, padding: 12, gap: 8, borderRadius: 16 },
+  summary: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  receiptButton: { flex: 1, paddingHorizontal: 10 },
+  receipt: { backgroundColor: colors.primarySoft, padding: 10, gap: 10, borderRadius: 16 },
   thumbnail: { width: 56, height: 56, borderRadius: 12 },
   existingReceiptBadge: {
     width: 56,
@@ -693,9 +654,9 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   remove: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: colors.peach,
     alignItems: 'center',
     justifyContent: 'center',

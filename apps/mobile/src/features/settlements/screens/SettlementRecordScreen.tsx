@@ -126,7 +126,7 @@ export default function SettlementRecordScreen({
         variant="ledger"
         onRefresh={action === null ? refresh : undefined}
         refreshing={query.isRefetching}
-        contentStyle={{ paddingTop: 8, gap: settled ? 12 : 16 }}
+        contentStyle={{ paddingTop: 10, gap: settled ? 12 : 16 }}
         footer={
           record && !loading ? (
             <>
@@ -194,7 +194,7 @@ export default function SettlementRecordScreen({
                 members={currentLedger.memberCount}
               />
             ) : (
-              <View style={{ gap: 12 }}>
+              <View style={{ gap: 10 }}>
                 <Text style={s.frozen}>
                   {record.ledgerStatus === 'SETTLED' ? '账单已结清' : '账单已冻结'}
                 </Text>
@@ -295,7 +295,7 @@ export default function SettlementRecordScreen({
                           icon={<FigmaAsset asset={settlementAssets.check} />}
                           disabled={action !== null}
                           onPress={() => setAction({ kind: 'paid', transfer })}
-                          style={{ paddingHorizontal: 8 }}
+                          style={{ paddingHorizontal: 10 }}
                         />
                       )}
                     {canRemindTransfer(
@@ -367,7 +367,7 @@ export default function SettlementRecordScreen({
                   style={{
                     minHeight: 52,
                     justifyContent: 'center',
-                    paddingHorizontal: 20,
+                    paddingHorizontal: 16,
                   }}
                 >
                   <View style={[ui.row, { gap: 10 }]}>
@@ -379,7 +379,7 @@ export default function SettlementRecordScreen({
                   </View>
                 </Touch>
                 <View style={ui.divider} />
-                <View style={[ui.row, { paddingHorizontal: 20, paddingVertical: 8, gap: 10 }]}>
+                <View style={[ui.row, { paddingHorizontal: 16, paddingVertical: 10, gap: 10 }]}>
                   <View style={s.iconTile}>
                     <FigmaAsset asset={completionAssets.archive} />
                   </View>
@@ -393,7 +393,7 @@ export default function SettlementRecordScreen({
               <View style={s.notice}>
                 <FigmaAsset asset={settlementAssets.info} />
                 <View style={ui.grow}>
-                  <Text style={[ui.strong, { color: colors.warning, fontSize: 13 }]}>
+                  <Text style={[ui.strong, { color: colors.warning, fontSize: 12 }]}>
                     在应用外完成转账
                   </Text>
                   <Text style={ui.caption}>登记已还只做记录，请自行确认对方已收到。</Text>
@@ -457,8 +457,8 @@ export default function SettlementRecordScreen({
   );
 }
 const s = StyleSheet.create({
-  settledHeading: { color: colors.text, fontSize: 14, lineHeight: 20, fontWeight: '700' },
-  settledCount: { color: colors.muted, fontSize: 13, lineHeight: 19 },
+  settledHeading: { color: colors.text, fontSize: 15, lineHeight: 22, fontWeight: '700' },
+  settledCount: { color: colors.muted, fontSize: 12, lineHeight: 17 },
   iconTile: {
     width: 36,
     height: 36,
@@ -472,16 +472,16 @@ const s = StyleSheet.create({
     backgroundColor: colors.primarySoft,
     color: colors.warning,
     fontSize: 12,
-    lineHeight: 18,
+    lineHeight: 17,
     fontWeight: '700',
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 12,
   },
   remaining: {
     backgroundColor: colors.primarySoft,
     color: colors.warning,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -494,22 +494,22 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 20,
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingVertical: 16,
     gap: 10,
   },
   badge: {
     backgroundColor: colors.peach,
     color: colors.danger,
-    fontSize: 11,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 17,
     fontWeight: '700',
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
   paid: { backgroundColor: colors.mint, color: colors.success },
-  amount: { color: colors.text, fontSize: 20, lineHeight: 29, fontWeight: '700', flexShrink: 1 },
+  amount: { color: colors.text, fontSize: 19, lineHeight: 28, fontWeight: '700', flexShrink: 1 },
   person: {
     flex: 1,
     flexDirection: 'row',
@@ -519,14 +519,14 @@ const s = StyleSheet.create({
     flexWrap: 'wrap',
   },
   avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { fontSize: 17, fontWeight: '700', color: colors.text },
-  name: { color: colors.text, fontSize: 13, lineHeight: 19, fontWeight: '700', flexShrink: 1 },
+  avatarText: { fontSize: 19, fontWeight: '700', color: colors.text },
+  name: { color: colors.text, fontSize: 12, lineHeight: 17, fontWeight: '700', flexShrink: 1 },
   arrow: {
     width: 32,
     height: 32,
@@ -540,6 +540,6 @@ const s = StyleSheet.create({
     borderRadius: 20,
     padding: 16,
     flexDirection: 'row',
-    gap: 8,
+    gap: 10,
   },
 });

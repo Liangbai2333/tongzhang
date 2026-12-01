@@ -43,7 +43,7 @@ export default function BalancesScreen() {
     <Screen
       title="成员余额"
       variant="ledger"
-      contentStyle={{ paddingTop: 8, gap: 16 }}
+      contentStyle={{ paddingTop: 10, gap: 16 }}
       onRefresh={
         valid
           ? () => {
@@ -112,7 +112,7 @@ export default function BalancesScreen() {
                 <View style={ui.grow}>
                   <Text style={ui.strong}>{member.username}</Text>
                   <Text style={ui.caption}>
-                    已付 {yuan(member.paidCents)} · 应摊 {yuan(member.sharedCents)}
+                    垫付 {yuan(member.paidCents)} · 应摊 {yuan(member.sharedCents)}
                   </Text>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
@@ -137,23 +137,23 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 20,
-    padding: 20,
-    gap: 8,
+    padding: 16,
+    gap: 10,
   },
   status: {
     fontSize: 12,
     color: colors.muted,
     backgroundColor: colors.background,
-    padding: 8,
+    padding: 10,
     borderRadius: 12,
   },
   member: {
     backgroundColor: colors.surface,
     borderRadius: 16,
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
 });

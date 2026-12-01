@@ -47,7 +47,7 @@ export function ArchiveLedgerSheet({
       {() => (
         <>
           <View
-            style={{ backgroundColor: colors.background, padding: 16, borderRadius: 12, gap: 8 }}
+            style={{ backgroundColor: colors.background, padding: 16, borderRadius: 12, gap: 10 }}
           >
             <Text style={ui.strong}>
               {ledger.name} · 已结清 · {yuan(ledger.expenseTotalCents)}

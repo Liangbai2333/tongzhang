@@ -1,11 +1,12 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import type { EndpointOutput, NotificationItem } from '@tongzhang/contracts';
 import { InviteCodeField } from '../src/features/invitations/components/InviteCodeField';
 import { NotificationsSheet } from '../src/features/profile/components/NotificationsSheet';
 import { formatNotificationTime } from '../src/features/profile/notifications';
 import { ExpenseForm } from '../src/features/expenses/components/ExpenseForm';
+import { AiExpenseEntry } from '../src/features/expenses/components/AiExpenseEntry';
 import { profileApi } from '../src/features/profile/api';
 import { expensesApi } from '../src/features/expenses/api';
 import { createQueryClient } from '../src/lib/query-client';
@@ -191,13 +192,18 @@ describe('B20 mobile UI defect fixes (#169: D-142-01, D-158-01, D-158-02)', () =
 
     await render(
       <QueryClientProvider client={createQueryClient()}>
+        <AiExpenseEntry ledger={makeActiveLedger()} visible onClose={() => undefined} />
+      </QueryClientProvider>,
+    );
+    await userEvent.type(screen.getByLabelText('消费描述'), '鼓山门票 120');
+    await userEvent.press(screen.getByRole('button', { name: '识别并填写' }));
+    await waitFor(() => expect(expensesApi.parseExpenseDraft).toHaveBeenCalledTimes(1));
+
+    await render(
+      <QueryClientProvider client={createQueryClient()}>
         <ExpenseForm ledger={makeActiveLedger()} userId={userId} />
       </QueryClientProvider>,
     );
-
-    await userEvent.press(screen.getByRole('button', { name: 'AI 生成草稿' }));
-    await userEvent.type(screen.getByLabelText('消费描述'), '鼓山门票 120');
-    await userEvent.press(screen.getByRole('button', { name: '生成消费草稿' }));
 
     const bannerTitle = await screen.findByText('AI 草稿已回填，请核对后手动点击「保存消费」');
     expect(bannerTitle.props.numberOfLines).toBe(1);

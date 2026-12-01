@@ -8,10 +8,8 @@ import { Button } from '@/components/Button';
 import { Touch } from '@/components/Touch';
 import { EmptyState, InlineError, RequestState, requestErrorMessage } from '@/components/Feedback';
 import { useAuth } from '@/providers/AuthProvider';
-import { FigmaAsset } from '@/icons/FigmaAsset';
-import { ledgerAssets } from '@/icons/ledger-assets';
-import { profileAssets } from '@/icons/profile-assets';
-import { colors, coverColors, radius, typeScale } from '@/theme/tokens';
+import { Icon } from '@/components/Icon';
+import { colors, coverColors, iconSize, radius, typeScale } from '@/theme/tokens';
 import { ledgersApi } from '../api';
 import { ledgersKeys } from '../query-keys';
 import { LedgerCover } from '../components/LedgerCover';
@@ -80,14 +78,15 @@ export default function LedgerListScreen() {
             style={styles.iconButton}
             onPress={() => setNotificationsOpen(true)}
           >
-            <FigmaAsset asset={profileAssets.bell} />
+            <Icon name="bell" size={iconSize.control} />
           </Touch>
           <Touch
             accessibilityLabel="创建或加入账本"
-            style={styles.add}
+            hitSlop={4}
+            style={styles.iconButton}
             onPress={() => setMenu(true)}
           >
-            <FigmaAsset asset={ledgerAssets.homeAdd} />
+            <Icon name="plus" size={iconSize.control} />
           </Touch>
         </View>
       }
@@ -181,9 +180,29 @@ export default function LedgerListScreen() {
             <EmptyState
               title={archived ? '还没有已归档账本' : '还没有账本'}
               description={
-                archived ? '个人归档后的账本会显示在这里。' : '点击右上角 +，创建或加入共同账本。'
+                archived
+                  ? '个人归档后的账本会显示在这里。'
+                  : '为一次出游或日常开销建个账本，或用朋友给的邀请码加入。'
               }
-            />
+            >
+              {!archived && (
+                <View style={styles.emptyActions}>
+                  <Button
+                    compact
+                    style={ui.grow}
+                    title="创建账本"
+                    onPress={() => router.push('/ledgers/create')}
+                  />
+                  <Button
+                    compact
+                    style={ui.grow}
+                    variant="secondary"
+                    title="输入邀请码"
+                    onPress={() => router.push('/invitations/join')}
+                  />
+                </View>
+              )}
+            </EmptyState>
           )}
           <View style={styles.list}>
             {ledgers.map((ledger) => {
@@ -208,35 +227,19 @@ export default function LedgerListScreen() {
                     })
                   }
                 >
-                  <View style={styles.identity}>
-                    <LedgerCover
-                      imageId={ledger.coverImageId}
-                      coverKey={ledger.coverKey}
-                      size={48}
-                    />
-                    <View style={ui.grow}>
-                      <Text style={ui.heading} numberOfLines={1}>
-                        {ledger.name}
-                      </Text>
-                      <Text style={ui.caption}>
-                        {ledger.memberCount} 位成员 · 总支出 {yuan(ledger.expenseTotalCents)}
-                      </Text>
-                    </View>
-                    <View style={styles.badge}>
-                      <Text
-                        style={[
-                          styles.badgeText,
-                          ledger.status === 'SETTLING' && styles.warningText,
-                          settled && styles.successText,
-                        ]}
-                      >
-                        {statusLabels[ledger.status]}
-                      </Text>
-                    </View>
+                  <LedgerCover imageId={ledger.coverImageId} coverKey={ledger.coverKey} size={42} />
+                  <View style={ui.grow}>
+                    <Text style={styles.name} numberOfLines={1}>
+                      {ledger.name}
+                    </Text>
+                    <Text style={ui.caption} numberOfLines={1}>
+                      {ledger.status === 'ACTIVE' ? '' : `${statusLabels[ledger.status]} · `}
+                      {ledger.memberCount} 人 · 总支出 {yuan(ledger.expenseTotalCents)}
+                    </Text>
                   </View>
                   {settled || net === 0n ? (
-                    <Text style={[ui.muted, settled && styles.successText]}>
-                      {settled ? '账已结清' : '已平衡，暂无待收付'}
+                    <Text style={[styles.settledText, settled && styles.successText]}>
+                      {settled ? '已结清' : '已平衡'}
                     </Text>
                   ) : (
                     <View style={styles.net}>
@@ -276,22 +279,21 @@ export default function LedgerListScreen() {
 }
 const styles = StyleSheet.create({
   content: { paddingTop: 4, gap: 16 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   iconButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  add: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   summary: {
     backgroundColor: colors.surface,
     borderRadius: radius.xl,
-    paddingHorizontal: 20,
-    paddingVertical: 18,
-    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    gap: 10,
   },
   totals: { flexDirection: 'row', alignItems: 'stretch', gap: 16 },
   totalsDivider: { width: 1, backgroundColor: colors.border },
@@ -310,20 +312,21 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   segmentSelected: { backgroundColor: colors.surface },
-  segmentText: { ...typeScale.subhead, color: colors.muted },
+  segmentText: { ...typeScale.body, color: colors.muted },
   segmentTextSelected: { color: colors.text, fontWeight: '600' },
-  list: { gap: 12 },
-  card: { borderRadius: radius.xl, padding: 16, gap: 16 },
-  identity: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  badge: {
-    backgroundColor: 'rgba(255,255,255,0.7)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.sm,
+  list: { gap: 10 },
+  emptyActions: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 74,
+    borderRadius: radius.lg,
+    padding: 16,
   },
-  badgeText: { ...typeScale.caption, color: colors.muted },
-  warningText: { color: colors.warning },
+  name: { ...typeScale.body, fontWeight: '600', color: colors.text },
   successText: { color: colors.success },
-  net: { gap: 2 },
-  netAmount: { ...typeScale.title, color: colors.text, fontVariant: ['tabular-nums'] },
+  settledText: { ...typeScale.caption, color: colors.muted },
+  net: { alignItems: 'flex-end' },
+  netAmount: { ...typeScale.heading, fontWeight: '700', fontVariant: ['tabular-nums'] },
 });

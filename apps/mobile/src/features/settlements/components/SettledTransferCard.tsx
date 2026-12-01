@@ -16,7 +16,7 @@ export function SettledTransferCard({
 }) {
   return (
     <View style={s.card}>
-      <View style={[ui.row, { gap: 12 }]}>
+      <View style={[ui.row, { gap: 10 }]}>
         <View style={[s.avatar, { backgroundColor: colors.peach }]}>
           <Text style={s.initial}>{Array.from(name(transfer.payerMemberId)).at(-1)}</Text>
         </View>
@@ -55,9 +55,9 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 20,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    gap: 10,
   },
   avatar: {
     width: 40,
@@ -67,7 +67,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     flexShrink: 0,
   },
-  initial: { color: colors.text, fontSize: 16, fontWeight: '700', lineHeight: 23 },
+  initial: { color: colors.text, fontSize: 15, fontWeight: '700', lineHeight: 22 },
   name: {
     color: colors.text,
     fontSize: 15,

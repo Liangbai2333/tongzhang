@@ -5,6 +5,8 @@ import { router } from 'expo-router';
 import type { EndpointOutput, NotificationItem } from '@tongzhang/contracts';
 import CreateExpenseScreen from '../src/features/expenses/screens/CreateExpenseScreen';
 import { ExpenseForm } from '../src/features/expenses/components/ExpenseForm';
+import { AiExpenseEntry } from '../src/features/expenses/components/AiExpenseEntry';
+import { takeDraft } from '../src/features/expenses/draft-handoff';
 import SettlementRecordScreen from '../src/features/settlements/screens/SettlementRecordScreen';
 import AccountScreen from '../src/features/profile/screens/AccountScreen';
 import LedgerListScreen from '../src/features/ledgers/screens/LedgerListScreen';
@@ -225,9 +227,26 @@ beforeEach(() => {
   });
 });
 
-describe('B13 ExpenseForm AI draft helper (A31 -> ExpenseForm -> manual A13)', () => {
-  it('prefills editable form with integer-cent conversion and warnings without auto-saving', async () => {
+describe('B13 AI-first recording (A31 on ledger page -> prefilled ExpenseForm -> manual A13)', () => {
+  const entry = (onClose = jest.fn(), onRefreshLedger = jest.fn()) =>
+    renderWithQuery(
+      <AiExpenseEntry
+        ledger={makeLedger('ACTIVE')}
+        visible
+        onClose={onClose}
+        onRefreshLedger={onRefreshLedger}
+      />,
+    );
+  const createRoute = {
+    pathname: '/ledgers/[ledgerId]/expenses/create',
+    params: { ledgerId },
+  };
+  beforeEach(() => {
+    takeDraft(ledgerId);
     jest.mocked(ledgersApi.getLedger).mockResolvedValue({ data: makeLedger('ACTIVE') });
+  });
+
+  it('opens the record form prefilled with integer-cent conversion and warnings, never auto-saving', async () => {
     jest.mocked(expensesApi.parseExpenseDraft).mockResolvedValue({
       data: {
         title: '食堂午餐',
@@ -268,23 +287,21 @@ describe('B13 ExpenseForm AI draft helper (A31 -> ExpenseForm -> manual A13)', (
       },
     });
 
-    await renderWithQuery(<CreateExpenseScreen />);
-    await screen.findByText('AI 辅助填写');
-
-    await userEvent.press(screen.getByRole('button', { name: 'AI 生成草稿' }));
+    await entry();
     await userEvent.type(screen.getByLabelText('消费描述'), '小白付了食堂午餐 120.5 元两人均分');
-    await userEvent.press(screen.getByRole('button', { name: '生成消费草稿' }));
+    await userEvent.press(screen.getByRole('button', { name: '识别并填写' }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(createRoute));
+    expect(expensesApi.createExpense).not.toHaveBeenCalled();
 
+    await renderWithQuery(<CreateExpenseScreen />);
     expect(
       await screen.findByText(/AI 草稿已回填，请核对后手动点击「保存消费」/),
     ).toBeOnTheScreen();
     expect(screen.getByText(/日期已按参考日期推断，请核对/)).toBeOnTheScreen();
     expect(screen.getByLabelText('消费金额')).toHaveDisplayValue('120.50');
     expect(screen.getByLabelText('消费名称')).toHaveDisplayValue('食堂午餐');
-    // Must NEVER auto-persist via A13
     expect(expensesApi.createExpense).not.toHaveBeenCalled();
 
-    // User manually confirms and saves via A13
     await userEvent.press(screen.getByRole('button', { name: '保存消费' }));
     await waitFor(() => expect(expensesApi.createExpense).toHaveBeenCalledTimes(1));
     expect(expensesApi.createExpense).toHaveBeenCalledWith(
@@ -300,59 +317,50 @@ describe('B13 ExpenseForm AI draft helper (A31 -> ExpenseForm -> manual A13)', (
     );
   });
 
-  it('preserves manual inputs on 503 AI_DRAFT_UNAVAILABLE and 502 AI_DRAFT_UPSTREAM_ERROR without auto-retry', async () => {
-    jest.mocked(ledgersApi.getLedger).mockResolvedValue({ data: makeLedger('ACTIVE') });
+  it('keeps the description on 502 and 503 without auto-retry, then falls back to an empty manual form', async () => {
     jest
       .mocked(expensesApi.parseExpenseDraft)
       .mockRejectedValueOnce(new ApiError('AI_DRAFT_UPSTREAM_ERROR', 'upstream failed', 502))
       .mockRejectedValueOnce(new ApiError('AI_DRAFT_UNAVAILABLE', 'disabled', 503));
 
-    await renderWithQuery(<CreateExpenseScreen />);
-    await screen.findByText('AI 辅助填写');
-
-    await userEvent.type(screen.getByLabelText('消费金额'), '88.00');
-    await userEvent.type(screen.getByLabelText('消费名称'), '手工消费');
-
-    await userEvent.press(screen.getByRole('button', { name: 'AI 生成草稿' }));
+    await entry();
     await userEvent.type(screen.getByLabelText('消费描述'), '午餐 88 元');
-    await userEvent.press(screen.getByRole('button', { name: '生成消费草稿' }));
-
+    await userEvent.press(screen.getByRole('button', { name: '识别并填写' }));
     expect(await screen.findByText(/AI 解析服务暂时不可用/)).toBeOnTheScreen();
     expect(expensesApi.parseExpenseDraft).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('消费描述')).toHaveDisplayValue('午餐 88 元');
 
-    // Manual retry allowed on 502; second call returns 503 unavailable
     await userEvent.press(screen.getByRole('button', { name: '手动重试解析' }));
     expect(await screen.findByText(/服务端暂未启用 AI 辅助记账/)).toBeOnTheScreen();
     expect(expensesApi.parseExpenseDraft).toHaveBeenCalledTimes(2);
 
-    await userEvent.press(screen.getByRole('button', { name: '改用手填' }));
-    // Existing form inputs stay intact
-    expect(screen.getByLabelText('消费金额')).toHaveDisplayValue('88.00');
-    expect(screen.getByLabelText('消费名称')).toHaveDisplayValue('手工消费');
+    await userEvent.press(screen.getByRole('button', { name: '手动填写' }));
+    expect(router.push).toHaveBeenCalledWith(createRoute);
+
+    await renderWithQuery(<CreateExpenseScreen />);
+    expect(await screen.findByLabelText('消费金额')).toHaveDisplayValue('');
+    expect(screen.queryByText(/AI 草稿已回填/)).toBeNull();
     expect(expensesApi.createExpense).not.toHaveBeenCalled();
   });
 
-  it('refreshes ledger state when A31 returns 409 LEDGER_FROZEN', async () => {
-    jest
-      .mocked(ledgersApi.getLedger)
-      .mockResolvedValueOnce({ data: makeLedger('ACTIVE') })
-      .mockResolvedValueOnce({ data: makeLedger('SETTLING') });
+  it('refreshes ledger state and closes when A31 returns 409 LEDGER_FROZEN', async () => {
     jest
       .mocked(expensesApi.parseExpenseDraft)
       .mockRejectedValueOnce(new ApiError('LEDGER_FROZEN', 'ledger frozen', 409));
+    const onClose = jest.fn();
+    const onRefreshLedger = jest.fn();
 
-    await renderWithQuery(<CreateExpenseScreen />);
-    await userEvent.press(await screen.findByRole('button', { name: 'AI 生成草稿' }));
+    await entry(onClose, onRefreshLedger);
     await userEvent.type(screen.getByLabelText('消费描述'), '晚饭 50 元');
-    await userEvent.press(screen.getByRole('button', { name: '生成消费草稿' }));
-
+    await userEvent.press(screen.getByRole('button', { name: '识别并填写' }));
     expect(await screen.findByText(/账本已进入结算或结清状态/)).toBeOnTheScreen();
     await userEvent.press(screen.getByRole('button', { name: '刷新账本状态' }));
-    expect(await screen.findByText('账本已冻结，无法新增消费。')).toBeOnTheScreen();
+    expect(onRefreshLedger).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
   });
 
-  it('reuses a single uploaded receipt across A31 AMOUNT draft prefill and manual A13 createExpense', async () => {
-    jest.mocked(ledgersApi.getLedger).mockResolvedValue({ data: makeLedger('ACTIVE') });
+  it('uploads a receipt once for A31 and binds that same image on manual A13 save', async () => {
     jest.mocked(selectReceipt).mockResolvedValue({
       uri: 'file:///cache/receipt-1.jpg',
       byteSize: 4096,
@@ -409,33 +417,24 @@ describe('B13 ExpenseForm AI draft helper (A31 -> ExpenseForm -> manual A13)', (
       },
     });
 
-    await renderWithQuery(<CreateExpenseScreen />);
-    await screen.findByText('AI 辅助填写');
-
+    await entry();
     await userEvent.press(screen.getByRole('button', { name: '从相册选择' }));
-    expect(await screen.findByText('已添加收据')).toBeOnTheScreen();
-
-    await userEvent.press(screen.getByRole('button', { name: 'AI 生成草稿' }));
-    await userEvent.press(screen.getByRole('button', { name: '生成消费草稿' }));
-
-    expect(
-      await screen.findByText(/AI 草稿已回填，请核对后手动点击「保存消费」/),
-    ).toBeOnTheScreen();
-    expect(screen.getByText(/按收据金额拆分，请核对/)).toBeOnTheScreen();
-    expect(screen.getByLabelText('消费金额')).toHaveDisplayValue('120.00');
-    expect(screen.getByLabelText('消费名称')).toHaveDisplayValue('收据识别消费');
+    expect(await screen.findByText('附带收据一起识别')).toBeOnTheScreen();
+    await userEvent.press(screen.getByRole('button', { name: '识别并填写' }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(createRoute));
     expect(imagesApi.upload).toHaveBeenCalledTimes(1);
     expect(imagesApi.upload).toHaveBeenCalledWith(
       { kind: 'RECEIPT', ledgerId },
       expect.objectContaining({ uri: 'file:///cache/receipt-1.jpg', type: 'image/jpeg' }),
     );
-    expect(expensesApi.parseExpenseDraft).toHaveBeenCalledTimes(1);
     const parseCall = jest.mocked(expensesApi.parseExpenseDraft).mock.calls[0]![0];
-    expect(parseCall.params).toEqual({ ledgerId });
     expect(parseCall.body.receiptImageId).toBe(receiptImageId);
     expect(parseCall.body.text).toBeUndefined();
-    expect(expensesApi.createExpense).not.toHaveBeenCalled();
 
+    await renderWithQuery(<CreateExpenseScreen />);
+    expect(await screen.findByText(/按收据金额拆分，请核对/)).toBeOnTheScreen();
+    expect(screen.getByLabelText('消费金额')).toHaveDisplayValue('120.00');
+    expect(screen.getByLabelText('消费名称')).toHaveDisplayValue('收据识别消费');
     await userEvent.press(screen.getByRole('button', { name: '保存消费' }));
     await waitFor(() => expect(expensesApi.createExpense).toHaveBeenCalledTimes(1));
     expect(expensesApi.createExpense).toHaveBeenCalledWith(
@@ -456,8 +455,7 @@ describe('B13 ExpenseForm AI draft helper (A31 -> ExpenseForm -> manual A13)', (
     expect(imagesApi.upload).toHaveBeenCalledTimes(1);
   });
 
-  it('preserves existing ExpenseForm inputs when draft returns null fields alongside warnings', async () => {
-    jest.mocked(ledgersApi.getLedger).mockResolvedValue({ data: makeLedger('ACTIVE') });
+  it('keeps form defaults for fields the draft leaves empty and shows its warnings', async () => {
     jest.mocked(expensesApi.parseExpenseDraft).mockResolvedValue({
       data: {
         title: null,
@@ -473,28 +471,20 @@ describe('B13 ExpenseForm AI draft helper (A31 -> ExpenseForm -> manual A13)', (
       },
     });
 
-    await renderWithQuery(<CreateExpenseScreen />);
-    await screen.findByText('AI 辅助填写');
-
-    await userEvent.type(screen.getByLabelText('消费金额'), '66.50');
-    await userEvent.type(screen.getByLabelText('消费名称'), '手工标题');
-    await userEvent.type(screen.getByLabelText('备注（选填）'), '保留的手工备注');
-
-    await userEvent.press(screen.getByRole('button', { name: 'AI 生成草稿' }));
+    await entry();
     await userEvent.type(screen.getByLabelText('消费描述'), '不太清楚金额');
-    await userEvent.press(screen.getByRole('button', { name: '生成消费草稿' }));
+    await userEvent.press(screen.getByRole('button', { name: '识别并填写' }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(createRoute));
 
-    expect(
-      await screen.findByText(/AI 草稿已回填，请核对后手动点击「保存消费」/),
-    ).toBeOnTheScreen();
-    expect(screen.getByText(/未能识别有效金额，请手动填写/)).toBeOnTheScreen();
-    expect(screen.getByLabelText('消费金额')).toHaveDisplayValue('66.50');
-    expect(screen.getByLabelText('消费名称')).toHaveDisplayValue('手工标题');
-    expect(screen.getByLabelText('备注（选填）')).toHaveDisplayValue('保留的手工备注');
+    await renderWithQuery(<CreateExpenseScreen />);
+    expect(await screen.findByText(/未能识别有效金额，请手动填写/)).toBeOnTheScreen();
+    expect(screen.getByLabelText('消费金额')).toHaveDisplayValue('');
+    expect(screen.getByLabelText('消费名称')).toHaveDisplayValue('');
+    expect(screen.getByText('小安')).toBeOnTheScreen();
     expect(expensesApi.createExpense).not.toHaveBeenCalled();
   });
 
-  it('hides the AI draft entry when ExpenseForm is in edit mode', async () => {
+  it('keeps AI out of the record form itself, in both create and edit mode', async () => {
     const editableExpense: EndpointOutput<'getExpense'>['data'] = {
       id: expenseId,
       ledgerId,
@@ -519,12 +509,16 @@ describe('B13 ExpenseForm AI draft helper (A31 -> ExpenseForm -> manual A13)', (
       canEdit: true,
     };
 
+    await renderWithQuery(<CreateExpenseScreen />);
+    expect(await screen.findByLabelText('消费名称')).toBeOnTheScreen();
+    expect(screen.queryByText('AI 记一笔')).toBeNull();
+    expect(screen.queryByLabelText('消费描述')).toBeNull();
+
     await renderWithQuery(
       <ExpenseForm ledger={makeLedger('ACTIVE')} userId={creatorId} expense={editableExpense} />,
     );
     expect(await screen.findByLabelText('消费名称')).toHaveDisplayValue('已保存消费');
-    expect(screen.queryByText('AI 辅助填写')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'AI 生成草稿' })).toBeNull();
+    expect(screen.queryByText('AI 记一笔')).toBeNull();
   });
 });
 

@@ -165,7 +165,7 @@ export function SplitEditorSheet({
   );
 }
 const s = StyleSheet.create({
-  modes: { flexDirection: 'row', gap: 8 },
+  modes: { flexDirection: 'row', gap: 10 },
   mode: {
     flex: 1,
     minHeight: 44,
@@ -175,8 +175,8 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   active: { backgroundColor: colors.primary },
-  modeLabel: { fontSize: 13, fontWeight: '700', color: colors.warning },
-  members: { padding: 16, borderRadius: 20, gap: 8, backgroundColor: colors.background },
+  modeLabel: { fontSize: 12, fontWeight: '700', color: colors.warning },
+  members: { padding: 16, borderRadius: 20, gap: 10, backgroundColor: colors.background },
   memberRow: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   memberTarget: { flex: 1, minHeight: 48, justifyContent: 'center' },
   checkbox: {
@@ -192,21 +192,21 @@ const s = StyleSheet.create({
   input: {
     width: 76,
     minHeight: 44,
-    padding: 8,
+    padding: 10,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 8,
     backgroundColor: colors.surface,
     textAlign: 'right',
-    fontSize: 14,
+    fontSize: 15,
     color: colors.text,
   },
   total: {
     backgroundColor: colors.mint,
-    padding: 12,
+    padding: 10,
     borderRadius: 12,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: 10,
   },
 });

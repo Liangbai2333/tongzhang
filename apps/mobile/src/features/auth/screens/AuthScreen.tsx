@@ -113,7 +113,7 @@ export default function AuthScreen({
             </View>
           </View>
         )}
-        <View style={{ gap: 8, marginBottom: register ? 0 : 8 }}>
+        <View style={{ gap: 10, marginBottom: register ? 0 : 8 }}>
           <Text accessibilityRole="header" style={styles.headline}>
             {recovery
               ? '登录后继续本次操作'
@@ -301,12 +301,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headline: { color: colors.text, fontWeight: '700', fontSize: 28, lineHeight: 40 },
-  loginHint: { fontSize: 13, lineHeight: 19 },
+  headline: { color: colors.text, fontWeight: '700', fontSize: 31, lineHeight: 45 },
+  loginHint: { fontSize: 12, lineHeight: 17 },
   link: { minHeight: 44, justifyContent: 'center' },
   legal: { gap: 4, backgroundColor: colors.primarySoft, padding: 16, borderRadius: 20 },
-  legalLink: { color: colors.text, fontSize: 13, textDecorationLine: 'underline' },
-  consent: { paddingVertical: 8 },
+  legalLink: { color: colors.text, fontSize: 12, textDecorationLine: 'underline' },
+  consent: { paddingVertical: 10 },
   checkbox: {
     width: 24,
     height: 24,

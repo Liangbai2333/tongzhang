@@ -89,10 +89,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#D9D9D4',
     backgroundColor: colors.surface,
-    paddingHorizontal: 24,
+    paddingHorizontal: 26,
     paddingTop: 16,
-    paddingBottom: 28,
-    gap: 12,
+    paddingBottom: 26,
+    gap: 10,
     boxShadow: '0px 8px 24px rgba(0,0,0,0.16)',
   },
   close: {

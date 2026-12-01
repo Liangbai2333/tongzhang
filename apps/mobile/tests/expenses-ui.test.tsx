@@ -247,6 +247,19 @@ describe('expense flow with isolated API callbacks, not native/database proof', 
       params: { ledgerId, expenseId },
     });
   });
+  it('names an unnamed expense after its selected category', async () => {
+    await form();
+    await fireEvent.changeText(screen.getByLabelText('消费名称'), '   ');
+    await userEvent.press(screen.getByRole('radio', { name: '交通' }));
+    expect(screen.getByLabelText('消费名称').props.placeholder).toBe('选填，默认「交通」');
+    await userEvent.press(screen.getByRole('button', { name: '保存消费' }));
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.objectContaining({ title: '交通', category: 'TRANSPORT' }),
+      }),
+      { idempotencyKey: 'expense-key-1' },
+    );
+  });
   it('retains form, blocks duplicate submission and navigation, and explicitly retries an unknown result with the original key', async () => {
     let reject!: (error: Error) => void;
     create.mockImplementationOnce(

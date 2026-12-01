@@ -12,13 +12,14 @@ import { Touch } from '@/components/Touch';
 import { InlineError, requestErrorMessage } from '@/components/Feedback';
 import { useAuth } from '@/providers/AuthProvider';
 import { useIdempotentWrite } from '@/lib/use-idempotent-write';
-import { colors } from '@/theme/tokens';
+import { colors, radius, typeScale } from '@/theme/tokens';
 import { FigmaAsset } from '@/icons/FigmaAsset';
 import { ledgerAssets } from '@/icons/ledger-assets';
 import { ledgersApi } from '../api';
 import { ledgersKeys } from '../query-keys';
 import { covers, type CoverKey } from '../presentation';
 import { LedgerCover } from '../components/LedgerCover';
+import { CoverArt } from '../components/CoverArt';
 
 export default function CreateLedgerScreen() {
   const { user } = useAuth();
@@ -73,7 +74,7 @@ export default function CreateLedgerScreen() {
       <Screen
         title="创建账本"
         variant="ledger"
-        contentStyle={{ paddingTop: 8 }}
+        contentStyle={{ paddingTop: 10 }}
         backDisabled={locked}
         footer={
           <>
@@ -120,7 +121,7 @@ export default function CreateLedgerScreen() {
             <Text style={ui.muted}>账本封面</Text>
           </View>
           {cover.value ? (
-            <View style={{ gap: 8 }}>
+            <View style={{ gap: 10 }}>
               <Image
                 accessibilityLabel="自定义封面预览"
                 source={{ uri: cover.value.uri }}
@@ -148,9 +149,12 @@ export default function CreateLedgerScreen() {
                   cover.remove();
                   setCoverKey(key);
                 }}
-                style={styles.choice}
+                style={[styles.choice, !cover.value && key === coverKey && styles.choiceSelected]}
               >
                 <View style={styles.choiceContent}>
+                  <View style={styles.choiceArt}>
+                    <CoverArt coverKey={key} width={56} />
+                  </View>
                   <Text
                     style={[
                       styles.choiceText,
@@ -163,7 +167,6 @@ export default function CreateLedgerScreen() {
                       ]
                     }
                   </Text>
-                  {!cover.value && key === coverKey && <FigmaAsset asset={ledgerAssets.check} />}
                 </View>
               </Touch>
             ))}
@@ -177,7 +180,7 @@ export default function CreateLedgerScreen() {
               void cover.select(false);
             }}
           >
-            <View style={[ui.row, { gap: 8 }]}>
+            <View style={[ui.row, { gap: 10 }]}>
               <View style={styles.addTile}>
                 <FigmaAsset asset={ledgerAssets.add} />
               </View>
@@ -197,19 +200,20 @@ export default function CreateLedgerScreen() {
 const styles = StyleSheet.create({
   label: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   marker: { width: 3, height: 14, borderRadius: 2, backgroundColor: colors.primary },
-  coverSection: { gap: 12 },
-  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  coverSection: { gap: 10 },
+  choices: { flexDirection: 'row', gap: 10 },
   choice: {
-    minHeight: 44,
-    paddingHorizontal: 16,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    borderColor: colors.border,
+    flex: 1,
+    padding: 6,
+    borderRadius: radius.lg,
+    borderWidth: 2,
+    borderColor: 'transparent',
     backgroundColor: colors.surface,
-    justifyContent: 'center',
   },
-  choiceContent: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  choiceText: { fontSize: 13, lineHeight: 19, color: colors.muted },
+  choiceSelected: { borderColor: colors.primary },
+  choiceContent: { alignItems: 'center', gap: 6 },
+  choiceArt: { width: 56, height: 56, borderRadius: radius.sm, overflow: 'hidden' },
+  choiceText: { ...typeScale.caption, color: colors.muted },
   selectedText: { fontWeight: '700', color: colors.text },
   upload: {
     backgroundColor: colors.surface,
@@ -217,7 +221,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: 16,
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingVertical: 16,
   },
   addTile: {
     width: 28,
@@ -233,6 +237,6 @@ const styles = StyleSheet.create({
     padding: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
   },
 });

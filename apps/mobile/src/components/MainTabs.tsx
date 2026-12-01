@@ -1,30 +1,13 @@
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import { FigmaAsset } from '@/icons/FigmaAsset';
-import { ledgerAssets } from '@/icons/ledger-assets';
-import { colors } from '@/theme/tokens';
+import { Icon } from './Icon';
+import { colors, iconSize } from '@/theme/tokens';
 import { Touch } from './Touch';
 
-/** Bar-chart glyph drawn to match the 24px Figma tab icons. */
-function SummaryIcon() {
-  return (
-    <Svg width={24} height={24} viewBox="0 0 24 24">
-      <Path
-        d="M4 20h16M7 16.5v-5M12 16.5V6M17 16.5v-8"
-        stroke={colors.text}
-        strokeWidth={1.8}
-        strokeLinecap="round"
-        fill="none"
-      />
-    </Svg>
-  );
-}
-
 const tabs = [
-  { name: 'ledgers', label: '账本', icon: <FigmaAsset asset={ledgerAssets.ledger} /> },
-  { name: 'summary', label: '明细', icon: <SummaryIcon /> },
-  { name: 'account', label: '我的', icon: <FigmaAsset asset={ledgerAssets.user} /> },
+  { name: 'ledgers', label: '账本', icon: 'ledger' },
+  { name: 'summary', label: '明细', icon: 'chart' },
+  { name: 'account', label: '我的', icon: 'user' },
 ] as const;
 
 /** Persistent bottom bar for the (tabs) navigator; switching keeps every tab screen mounted. */
@@ -53,7 +36,11 @@ export function MainTabBar({ state, navigation, insets }: BottomTabBarProps) {
             style={styles.tab}
           >
             <View style={styles.content}>
-              {tab.icon}
+              <Icon
+                name={tab.icon}
+                size={iconSize.tab}
+                color={focused ? colors.text : colors.muted}
+              />
               <Text style={[styles.label, focused && styles.active]}>{tab.label}</Text>
             </View>
           </Touch>
@@ -65,8 +52,8 @@ export function MainTabBar({ state, navigation, insets }: BottomTabBarProps) {
 const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
-    paddingTop: 11,
-    paddingHorizontal: 24,
+    paddingTop: 10,
+    paddingHorizontal: 26,
     backgroundColor: colors.background,
     borderTopWidth: 1,
     borderColor: colors.border,
@@ -75,6 +62,6 @@ const styles = StyleSheet.create({
   },
   tab: { flex: 1, minHeight: 48, justifyContent: 'center' },
   content: { alignItems: 'center', gap: 2 },
-  label: { fontSize: 12, lineHeight: 18, color: colors.muted },
+  label: { fontSize: 12, lineHeight: 17, color: colors.muted },
   active: { fontWeight: '700', color: colors.text },
 });

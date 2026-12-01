@@ -56,20 +56,20 @@ export function ExpenseRow({
   );
 }
 export const expenseStyles = StyleSheet.create({
-  content: { paddingTop: 6, gap: 12 },
-  card: { backgroundColor: colors.surface, borderRadius: 20, padding: 16, gap: 12 },
+  content: { paddingTop: 6, gap: 10 },
+  card: { backgroundColor: colors.surface, borderRadius: 20, padding: 16, gap: 10 },
   infoCard: {
     backgroundColor: colors.surface,
     borderRadius: 20,
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingVertical: 4,
   },
-  label: { fontSize: 12, lineHeight: 18, color: colors.muted },
-  row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  label: { fontSize: 12, lineHeight: 17, color: colors.muted },
+  row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10 },
   choice: {
     minHeight: 52,
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 10,
     borderRadius: 16,
     justifyContent: 'center',
   },
