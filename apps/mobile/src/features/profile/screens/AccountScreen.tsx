@@ -1,11 +1,10 @@
 import { useRef, useState } from 'react';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { updateProfileBodySchema } from '@tongzhang/contracts';
 import { Screen, ui } from '@/components/Screen';
 import { Button } from '@/components/Button';
-import { Field } from '@/components/Field';
 import { Sheet } from '@/components/Sheet';
 import { Touch } from '@/components/Touch';
 import { Icon } from '@/components/Icon';
@@ -17,6 +16,9 @@ import { useAuth } from '@/providers/AuthProvider';
 import { ledgersApi, ledgersKeys } from '@/features/ledgers';
 import { colors, iconSize, radius, typeScale } from '@/theme/tokens';
 import { profileApi } from '../api';
+import { MemberAvatar } from '@/features/expenses/components/ExpenseUI';
+import { imagesApi } from '@/features/images/api';
+import { removeReceiptFile, selectReceipt } from '@/features/images/receipt-files';
 import { DocumentBody } from '../components/DocumentSheet';
 import { NotificationsSheet } from '../components/NotificationsSheet';
 import { MenuGroup, SettingRow } from '../components/ProfileMenu';
@@ -53,7 +55,7 @@ const panelTitles: Record<
 };
 
 export default function AccountScreen() {
-  const { user, operation, logout, restore, syncUser } = useAuth();
+  const { user, operation, logout, syncUser } = useAuth();
   const client = useQueryClient();
   const [panel, setPanel] = useState<ProfilePanel>({ kind: 'closed' });
   const [usernameDraft, setUsernameDraft] = useState('');
@@ -63,12 +65,15 @@ export default function AccountScreen() {
   const [prefSaving, setPrefSaving] = useState(false);
   const [prefError, setPrefError] = useState<string | null>(null);
   const profileLocked = useRef(false);
+  const [avatarSaving, setAvatarSaving] = useState(false);
+  const [editingName, setEditingName] = useState(false);
+  const nameInput = useRef<TextInput>(null);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
   const prefLocked = useRef(false);
   const current = useLedgerCount(user?.id, false);
   const history = useLedgerCount(user?.id, true);
-  const busy = operation !== null || profileSaving || prefSaving;
+  const busy = operation !== null || profileSaving || prefSaving || avatarSaving;
   if (!user) return null;
-  const initial = Array.from(user.username).at(-1);
   const close = () => {
     if (!busy) {
       setProfileError(null);
@@ -116,6 +121,37 @@ export default function AccountScreen() {
     } finally {
       profileLocked.current = false;
       setProfileSaving(false);
+    }
+  }
+
+  /** Pick from the album, upload as AVATAR, then bind it (A36); `null` removes the photo. */
+  async function changeAvatar(remove: boolean) {
+    if (!user || profileLocked.current || busy) return;
+    setAvatarError(null);
+    profileLocked.current = true;
+    setAvatarSaving(true);
+    let picked: { uri: string } | null = null;
+    try {
+      let imageId: string | null = null;
+      if (!remove) {
+        picked = await selectReceipt(false);
+        if (!picked) return;
+        imageId = (
+          await imagesApi.upload(
+            { kind: 'AVATAR' },
+            { uri: picked.uri, name: 'avatar.jpg', type: 'image/jpeg' },
+          )
+        ).data.imageId;
+      }
+      const result = await profileApi.updateAvatar({ params: {}, query: {}, body: { imageId } });
+      syncUser({ avatarImageId: result.data.avatarImageId });
+      void client.invalidateQueries({ queryKey: ['user', user.id] });
+    } catch (cause) {
+      setAvatarError(requestErrorMessage(cause));
+    } finally {
+      if (picked) removeReceiptFile(picked.uri);
+      profileLocked.current = false;
+      setAvatarSaving(false);
     }
   }
 
@@ -173,9 +209,12 @@ export default function AccountScreen() {
         onPress={openAccount}
         style={styles.profile}
       >
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initial}</Text>
-        </View>
+        <MemberAvatar
+          name={user.username}
+          size={68}
+          color={colors.primary}
+          imageId={user.avatarImageId}
+        />
         <View style={ui.grow}>
           <Text numberOfLines={1} style={styles.name}>
             {user.username}
@@ -250,48 +289,97 @@ export default function AccountScreen() {
         {panel.kind === 'account' && (
           <>
             <View style={styles.accountHead}>
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>{initial}</Text>
-              </View>
-              <Text style={ui.strong}>当前账号已在线核验</Text>
+              <Touch
+                accessibilityLabel={user.avatarImageId ? '更换头像' : '上传头像'}
+                disabled={busy}
+                onPress={() => {
+                  void changeAvatar(false);
+                }}
+              >
+                <MemberAvatar
+                  name={user.username}
+                  size={88}
+                  color={colors.primary}
+                  imageId={user.avatarImageId}
+                />
+                <View style={styles.cameraBadge}>
+                  <Icon name="camera" size={iconSize.inline} />
+                </View>
+              </Touch>
+              <Text style={ui.caption}>{avatarSaving ? '正在上传…' : '头像仅同账成员可见'}</Text>
+              {user.avatarImageId && !avatarSaving && (
+                <Touch
+                  accessibilityLabel="移除头像"
+                  hitSlop={8}
+                  disabled={busy}
+                  onPress={() => {
+                    void changeAvatar(true);
+                  }}
+                >
+                  <Text style={styles.link}>移除头像</Text>
+                </Touch>
+              )}
+              <InlineError message={avatarError} />
             </View>
-            <Field
-              label="用户名"
-              value={usernameDraft}
-              maxLength={30}
-              editable={!busy}
-              onChangeText={(value) => {
-                setUsernameDraft(value);
-                setProfileError(null);
-                setProfileSaved(false);
-              }}
-              placeholder="请输入 2～30 个字符的用户名"
-              error={profileError ?? undefined}
-            />
-            {profileSaved && (
-              <Text style={styles.savedHint}>用户名已更新，账本成员展示将同步刷新。</Text>
+            <View style={styles.infoCard}>
+              {/* The whole row focuses the input, so tapping the label or pencil also edits. */}
+              <Pressable
+                accessible={false}
+                style={[styles.infoRow, editingName && styles.infoRowEditing]}
+                onPress={() => nameInput.current?.focus()}
+              >
+                <Text style={styles.infoLabel}>用户名</Text>
+                <TextInput
+                  ref={nameInput}
+                  accessibilityLabel="用户名"
+                  value={usernameDraft}
+                  maxLength={30}
+                  editable={!busy}
+                  placeholder="2～30 个字符"
+                  placeholderTextColor={colors.muted}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  spellCheck={false}
+                  returnKeyType="done"
+                  onFocus={() => setEditingName(true)}
+                  onBlur={() => setEditingName(false)}
+                  onSubmitEditing={() => {
+                    if (usernameChanged) void saveUsername();
+                  }}
+                  onChangeText={(value) => {
+                    setUsernameDraft(value);
+                    setProfileError(null);
+                    setProfileSaved(false);
+                  }}
+                  style={styles.infoInput}
+                />
+                <Icon
+                  name="pencil"
+                  size={iconSize.inline}
+                  color={editingName ? colors.text : colors.muted}
+                />
+              </Pressable>
+              <View style={styles.infoDivider} />
+              <View style={styles.infoRow}>
+                <Text style={styles.infoLabel}>邮箱</Text>
+                <Text selectable numberOfLines={1} style={styles.infoValue}>
+                  {user.email}
+                </Text>
+              </View>
+            </View>
+            <InlineError message={profileError} />
+            {profileSaved && <Text style={styles.savedHint}>用户名已更新</Text>}
+            {usernameChanged && (
+              <Button
+                compact
+                title="保存用户名"
+                loading={profileSaving}
+                disabled={busy}
+                onPress={() => {
+                  void saveUsername();
+                }}
+              />
             )}
-            <Button
-              compact
-              title="保存用户名"
-              loading={profileSaving}
-              disabled={busy || !usernameChanged}
-              onPress={() => {
-                void saveUsername();
-              }}
-            />
-            <ReadonlyField label="邮箱" value={user.email} />
-            <Text style={ui.caption}>邮箱暂不支持修改。</Text>
-            <Button
-              title="重新核验登录状态"
-              variant="secondary"
-              icon={<FigmaAsset asset={profileAssets.refresh} />}
-              disabled={busy}
-              onPress={() => {
-                setPanel({ kind: 'closed' });
-                void restore();
-              }}
-            />
           </>
         )}
         {panel.kind === 'settings' && (
@@ -343,7 +431,6 @@ export default function AccountScreen() {
                 void logout();
               }}
             />
-            <Button title="取消" variant="quiet" disabled={busy} onPress={close} />
           </>
         )}
       </Sheet>
@@ -356,31 +443,48 @@ export default function AccountScreen() {
   );
 }
 
-function ReadonlyField({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.field}>
-      <Text style={styles.caption}>{label}</Text>
-      <View style={styles.fieldBox}>
-        <Text selectable numberOfLines={1} style={ui.body}>
-          {value}
-        </Text>
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   content: { paddingTop: 4, paddingBottom: 10, gap: 16 },
   profile: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 10 },
-  avatar: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    backgroundColor: colors.primary,
+  cameraBadge: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: colors.surface,
+    borderWidth: 2,
+    borderColor: colors.background,
   },
-  avatarText: { ...typeScale.title, color: colors.text },
+  link: { ...typeScale.caption, fontWeight: '600', color: colors.danger },
+  infoCard: { borderRadius: radius.lg, backgroundColor: colors.background },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 52,
+    paddingHorizontal: 16,
+  },
+  infoRowEditing: {
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    backgroundColor: colors.surface,
+  },
+  infoLabel: { ...typeScale.body, color: colors.muted, width: 52 },
+  // No lineHeight: on iOS it pushes TextInput text below the label's baseline.
+  infoInput: {
+    fontSize: typeScale.body.fontSize,
+    flex: 1,
+    color: colors.text,
+    textAlign: 'right',
+    padding: 0,
+  },
+  infoValue: { ...typeScale.body, flex: 1, color: colors.text, textAlign: 'right' },
+  infoDivider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: 16 },
   name: { ...typeScale.title, color: colors.text },
   caption: { ...typeScale.caption, color: colors.muted },
   stats: { flexDirection: 'row', gap: 10 },
@@ -395,7 +499,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   logoutText: { ...typeScale.body, color: colors.danger },
-  accountHead: { alignItems: 'center', gap: 10, paddingVertical: 10 },
+  accountHead: { alignItems: 'center', gap: 6, paddingTop: 6, paddingBottom: 10 },
   field: { gap: 6 },
   fieldBox: {
     minHeight: 48,

@@ -3,6 +3,8 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { EndpointOutput } from '@tongzhang/contracts';
+import { yuanText } from '../src/features/ledgers/presentation';
+import { balancesApi } from '../src/features/balances/api';
 import CreateLedgerScreen from '../src/features/ledgers/screens/CreateLedgerScreen';
 import LedgerListScreen from '../src/features/ledgers/screens/LedgerListScreen';
 import { MainTabBar } from '../src/components/MainTabs';
@@ -35,6 +37,17 @@ jest.mock('../src/features/ledgers/api', () => ({
 }));
 jest.mock('../src/features/expenses/api', () => ({
   expensesApi: { listExpenses: jest.fn(async () => ({ data: [], page: { nextCursor: null } })) },
+}));
+jest.mock('../src/features/balances/api', () => ({
+  balancesApi: { getStatistics: jest.fn(async () => Promise.reject(new Error('offline'))) },
+}));
+jest.mock('expo-sharing', () => ({ shareAsync: jest.fn() }));
+const mockSecureStore = new Map<string, string>();
+jest.mock('expo-secure-store', () => ({
+  getItemAsync: jest.fn(async (key: string) => mockSecureStore.get(key) ?? null),
+  setItemAsync: jest.fn(async (key: string, value: string) => {
+    mockSecureStore.set(key, value);
+  }),
 }));
 jest.mock('../src/features/invitations/api', () => ({
   invitationsApi: {
@@ -125,6 +138,7 @@ const detail: EndpointOutput<'getLedger'>['data'] = {
       id: userId,
       userId,
       username: '小安',
+      avatarImageId: null,
       role: 'CREATOR',
       joinedAt: summary.createdAt,
       netCents: '0',
@@ -195,17 +209,42 @@ describe('ledger pages with isolated API callbacks (no database/native claim)', 
     await userEvent.press(screen.getByRole('button', { name: '输入邀请码' }));
     expect(router.push).toHaveBeenLastCalledWith('/invitations/join');
   });
-  it('opens the Figma add menu and routes to the existing create and join pages', async () => {
+  it('guides a new user through ledger, invite and first expense, then can be closed', async () => {
+    mockSecureStore.clear();
+    list.mockResolvedValue({ data: [summary], page: { nextCursor: null } });
+    await show(<LedgerListScreen />);
+    expect(await screen.findByText('上手同账')).toBeOnTheScreen();
+    expect(screen.getByText('已完成 1 / 3')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '建一个账本，已完成' })).toBeDisabled();
+    await userEvent.press(screen.getByRole('button', { name: '邀请朋友加入' }));
+    expect(router.push).toHaveBeenLastCalledWith({
+      pathname: '/ledgers/[ledgerId]/invitation',
+      params: { ledgerId },
+    });
+    await userEvent.press(screen.getByRole('button', { name: '关闭上手指引' }));
+    expect(screen.queryByText('上手同账')).toBeNull();
+    expect(mockSecureStore.get(`getting-started-dismissed.${userId}`)).toBe('1');
+  });
+  it('hides the checklist once every step is done', async () => {
+    mockSecureStore.clear();
+    list.mockResolvedValue({
+      data: [{ ...summary, memberCount: 3, expenseTotalCents: '1000' }],
+      page: { nextCursor: null },
+    });
+    await show(<LedgerListScreen />);
+    await screen.findByText('鼓山一日');
+    expect(screen.queryByText('上手同账')).toBeNull();
+  });
+  it('opens the create page straight from the header + button', async () => {
     await show(<LedgerListScreen />);
     await screen.findByText('还没有账本');
-    expect(screen.queryByRole('button', { name: '创建新账本' })).toBeNull();
-    await userEvent.press(screen.getByRole('button', { name: '创建或加入账本' }));
-    expect(screen.getByRole('header', { name: '添加账本' })).toBeOnTheScreen();
-    await userEvent.press(screen.getByRole('button', { name: '创建新账本' }));
+    await userEvent.press(screen.getByRole('button', { name: '新建账本' }));
     expect(router.push).toHaveBeenLastCalledWith('/ledgers/create');
-    await userEvent.press(screen.getByRole('button', { name: '创建或加入账本' }));
+  });
+  it('offers joining by invite code from the create page', async () => {
+    await show(<CreateLedgerScreen />);
     await userEvent.press(screen.getByRole('button', { name: '有邀请码？加入账本' }));
-    expect(router.push).toHaveBeenLastCalledWith('/invitations/join');
+    expect(router.replace).toHaveBeenLastCalledWith('/invitations/join');
   });
   it('keeps the selected tab in a persistent bar and switches tabs without a page push', async () => {
     const navigation = { emit: jest.fn(() => ({ defaultPrevented: false })), navigate: jest.fn() };
@@ -424,7 +463,7 @@ describe('ledger pages with isolated API callbacks (no database/native claim)', 
       data: { ...detail, expenseTotalCents: '900719925474099300', myPaidCents: '12000' },
     });
     await show(<LedgerDetailScreen />);
-    await screen.findByText('¥9007199254740993.00');
+    await screen.findByText('¥9,007,199,254,740,993.00');
     expect(screen.getByText('¥120.00')).toBeOnTheScreen();
     await userEvent.press(screen.getByRole('button', { name: '查看成员 · 1 / 12' }));
     expect(screen.getByText('小安（我）')).toBeOnTheScreen();
@@ -710,6 +749,69 @@ describe('custom covers and personal archive (API/native replacements)', () => {
     );
     expect(archive).toHaveBeenCalledTimes(1);
   });
+  it('offers the recap as a share action instead of a separate card', async () => {
+    jest.mocked(balancesApi.getStatistics).mockResolvedValueOnce({
+      data: {
+        expenseTotalCents: '12000',
+        expenseCount: 2,
+        categories: [
+          { category: 'DINING', amountCents: '9000', expenseCount: 1, percentage: '75' },
+          { category: 'TRANSPORT', amountCents: '3000', expenseCount: 1, percentage: '25' },
+        ],
+        dailyTrend: [
+          { date: '2026-11-28', amountCents: '9000', expenseCount: 1 },
+          { date: '2026-11-29', amountCents: '3000', expenseCount: 1 },
+        ],
+        dailyTrendTruncated: false,
+        topExpenses: [],
+        members: [
+          {
+            memberId: userId,
+            username: '小安',
+            paidCents: '12000',
+            sharedCents: '12000',
+            netCents: '0',
+          },
+        ],
+      },
+    });
+    get.mockResolvedValue({ data: { ...detail, expenseTotalCents: '12000' } });
+    await show(<LedgerDetailScreen />);
+    expect(await screen.findByRole('button', { name: '分享账本小结' })).toBeOnTheScreen();
+    expect(screen.queryByText('账本小结')).toBeNull();
+  });
+  it('leads a settled ledger with what it cost, per person and how long', async () => {
+    jest.mocked(balancesApi.getStatistics).mockResolvedValueOnce({
+      data: {
+        expenseTotalCents: '12000',
+        expenseCount: 2,
+        categories: [
+          { category: 'DINING', amountCents: '9000', expenseCount: 1, percentage: '75' },
+          { category: 'TRANSPORT', amountCents: '3000', expenseCount: 1, percentage: '25' },
+        ],
+        dailyTrend: [
+          { date: '2026-11-28', amountCents: '9000', expenseCount: 1 },
+          { date: '2026-11-29', amountCents: '3000', expenseCount: 1 },
+        ],
+        dailyTrendTruncated: false,
+        topExpenses: [],
+        members: [
+          {
+            memberId: userId,
+            username: '小安',
+            paidCents: '12000',
+            sharedCents: '12000',
+            netCents: '0',
+          },
+        ],
+      },
+    });
+    get.mockResolvedValue({ data: { ...detail, status: 'SETTLED', expenseTotalCents: '12000' } });
+    await show(<LedgerDetailScreen />);
+    expect(await screen.findByText('一共花了')).toBeOnTheScreen();
+    expect(await screen.findByText('2 笔 · 2 天')).toBeOnTheScreen();
+    expect(screen.getByText('人均')).toBeOnTheScreen();
+  });
   it.each(['ACTIVE', 'SETTLING'] as const)('cannot archive a %s ledger', async (status) => {
     get.mockResolvedValue({ data: { ...detail, status } });
     await show(<LedgerDetailScreen />);
@@ -842,12 +944,12 @@ it('falls back to manual invite code preview and join after first-time camera de
   );
 });
 
-it('closes QR scanner cleanly when switching back to manual code entry', async () => {
+it('closes QR scanner cleanly when closing it to type the code instead', async () => {
   mockCameraPermission = { granted: true, canAskAgain: true };
   await show(<JoinLedgerScreen />);
   await userEvent.press(screen.getByRole('button', { name: '扫码加入' }));
   await screen.findByTestId('invite-qr-camera');
-  await userEvent.press(screen.getByRole('button', { name: '改用手输邀请码' }));
+  await userEvent.press(screen.getByRole('button', { name: '关闭面板' }));
   await waitFor(() => expect(screen.queryByTestId('invite-qr-camera')).toBeNull());
   expect(screen.getByLabelText('6 位邀请码')).toBeOnTheScreen();
 });
@@ -871,7 +973,7 @@ it('scans valid invite QR into shared preview with 12-member check and rejects i
   await act(async () => {
     camera.props.onBarcodeScanned({ type: 'qr', data: 'https://example.test/not-invite' });
   });
-  await screen.findByText('不是有效的同账邀请二维码，请重新扫描或改用手输邀请码。');
+  await screen.findByText('不是有效的同账邀请二维码，请重新扫描，或关闭后手动输入邀请码。');
   expect(preview).not.toHaveBeenCalled();
 
   await userEvent.press(screen.getByRole('button', { name: '重新扫描' }));
@@ -888,4 +990,11 @@ it('scans valid invite QR into shared preview with 12-member check and rejects i
   expect(screen.getByText('账本成员：12 / 12 人')).toBeOnTheScreen();
   expect(screen.getByText('成员已满，暂时无法加入。')).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: '加入满员账本' })).toBeDisabled();
+});
+
+it('groups whole yuan for display without touching cents or sign', () => {
+  expect(yuanText(0n)).toBe('¥0.00');
+  expect(yuanText(99975n)).toBe('¥999.75');
+  expect(yuanText(249133n)).toBe('¥2,491.33');
+  expect(yuanText(-123456789n)).toBe('¥-1,234,567.89');
 });

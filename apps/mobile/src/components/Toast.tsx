@@ -47,7 +47,17 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       {message !== null && (
         <View pointerEvents="none" style={[styles.host, { top: insets.top + 66 }]}>
-          <Animated.View style={[styles.toast, { opacity }]}>
+          <Animated.View
+            style={[
+              styles.toast,
+              {
+                opacity,
+                transform: [
+                  { translateY: opacity.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) },
+                ],
+              },
+            ]}
+          >
             <Icon name="checkCircle" size={16} color={colors.surface} />
             <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={styles.text}>
               {message}

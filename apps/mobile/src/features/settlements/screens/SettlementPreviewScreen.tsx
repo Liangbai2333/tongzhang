@@ -19,8 +19,10 @@ import { useToast } from '@/components/Toast';
 import { yuan } from '@/features/ledgers/presentation';
 import { MemberAvatar } from '@/features/expenses/components/ExpenseUI';
 import { FigmaAsset } from '@/icons/FigmaAsset';
+import { Icon } from '@/components/Icon';
+import { Touch } from '@/components/Touch';
 import { expenseAssets } from '@/icons/expense-assets';
-import { colors, radius, typeScale } from '@/theme/tokens';
+import { colors, iconSize, radius, typeScale } from '@/theme/tokens';
 import { settlementsApi } from '../api';
 import { settlementsKeys } from '../query-keys';
 type Ledger = EndpointOutput<'getLedger'>['data'];
@@ -210,6 +212,21 @@ function Preview({
         backDisabled={busy || write.uncertain}
         title="结算预览"
         variant="ledger"
+        action={
+          ready ? (
+            <Touch
+              accessibilityLabel="复制完整方案"
+              hitSlop={4}
+              disabled={busy || copying}
+              style={s.iconButton}
+              onPress={() => {
+                void copy();
+              }}
+            >
+              <Icon name="copy" size={iconSize.control} />
+            </Touch>
+          ) : undefined
+        }
         contentStyle={{ paddingTop: 10, gap: 16 }}
         onRefresh={!busy && !write.uncertain && !confirmation ? reload : undefined}
         refreshing={ledgerRefreshing || query.isRefetching}
@@ -222,15 +239,11 @@ function Preview({
                   {notice}
                 </Text>
               )}
-              <Button
-                title="复制完整方案"
-                variant="secondary"
-                loading={copying}
-                disabled={busy}
-                onPress={() => {
-                  void copy();
-                }}
-              />
+              {canFreeze && !confirmation && (
+                <Text style={s.footnote}>
+                  发起后账本冻结，不能再记账或加入成员；转账在应用外完成。
+                </Text>
+              )}
               {canFreeze && !confirmation && (
                 <Button
                   title="正式发起结算"
@@ -247,9 +260,7 @@ function Preview({
                 </>
               )}
               {ledger.creatorUserId !== user!.id && (
-                <Text style={[ui.caption, { textAlign: 'center' }]}>
-                  只有账本创建者可以发起结算。
-                </Text>
+                <Text style={s.footnote}>只有账本创建者可以发起结算。</Text>
               )}
             </>
           ) : undefined
@@ -267,76 +278,77 @@ function Preview({
           />
         ) : (
           <>
-            <View style={s.hero}>
-              <Text style={ui.caption}>待转账总额</Text>
-              <Text style={ui.amount}>{yuan(plan.transferTotalCents)}</Text>
-              <View style={ui.row}>
-                <View style={ui.grow}>
-                  <Text style={ui.caption}>账本总支出</Text>
-                  <Text style={ui.heading}>{yuan(plan.expenseTotalCents)}</Text>
-                </View>
-                <View style={ui.grow}>
-                  <Text style={ui.caption}>转账笔数</Text>
-                  <Text style={ui.heading}>{plan.transferCount} 笔</Text>
-                </View>
-              </View>
+            <MyShare plan={plan} myMemberId={ledger.myMemberId} />
+            <View style={s.sectionHeader}>
+              <Text style={ui.strong}>转账明细</Text>
+              <Text style={ui.caption}>
+                {plan.transferCount} 笔 · 共 {yuan(plan.transferTotalCents)}
+              </Text>
             </View>
-            <Text style={ui.strong}>转账明细</Text>
-            {plan.transfers.length === 0 && (
-              <View style={s.hero}>
-                <Text style={ui.heading}>无需转账</Text>
-                <Text style={ui.muted}>大家的收支已经平衡。</Text>
-              </View>
+            {plan.transferCount > 0 && (
+              <Text style={s.explain}>
+                同账已把大家的欠款合并抵消，只需 {plan.transferCount} 笔转账就能全部结清。
+              </Text>
             )}
-            {plan.transfers.map((t) => {
-              const payer = member(t.payerMemberId);
-              const payee = member(t.payeeMemberId);
-              const party = (id: string, name: string | undefined, role: string) => (
-                <View style={s.party}>
+            <View style={s.list}>
+              {plan.transfers.length === 0 && (
+                <View style={s.empty}>
+                  <Text style={ui.heading}>无需转账</Text>
+                  <Text style={ui.caption}>大家的收支已经平衡。</Text>
+                </View>
+              )}
+              {[
+                ...plan.transfers.filter((t) => involves(t, ledger.myMemberId)),
+                ...plan.transfers.filter((t) => !involves(t, ledger.myMemberId)),
+              ].map((t, index) => {
+                const payer = member(t.payerMemberId);
+                const payee = member(t.payeeMemberId);
+                const mine = involves(t, ledger.myMemberId);
+                const label = (id: string, name: string | undefined) =>
+                  id === ledger.myMemberId ? '你' : (name ?? '未知成员');
+                const avatar = (id: string, name: string | undefined) => (
                   <MemberAvatar
                     name={name ?? '?'}
                     index={Math.max(
                       0,
                       plan.members.findIndex((m) => m.memberId === id),
                     )}
-                    size={48}
+                    size={32}
+                    imageId={ledger.members.find((m) => m.id === id)?.avatarImageId}
                   />
-                  <Text style={s.partyName} numberOfLines={2}>
-                    {name ?? '未知成员'}
-                  </Text>
-                  <Text style={ui.caption}>{role}</Text>
-                </View>
-              );
-              return (
-                <View key={t.sequence} style={s.transfer}>
-                  <View style={s.parties}>
-                    {party(t.payerMemberId, payer?.username, '付款人')}
-                    <View style={s.flow}>
-                      <View style={s.flowLine} />
-                      <View style={s.flowArrow}>
-                        <FigmaAsset
-                          asset={expenseAssets.arrow}
-                          style={{ transform: [{ rotate: '180deg' }, { scaleY: -1 }] }}
-                        />
+                );
+                return (
+                  <View key={t.sequence}>
+                    {index > 0 && <View style={s.divider} />}
+                    <View
+                      style={[s.row, mine && s.rowMine]}
+                      accessible
+                      accessibilityLabel={`${label(t.payerMemberId, payer?.username)}转给${label(t.payeeMemberId, payee?.username)} ${yuan(t.amountCents)}`}
+                    >
+                      <View style={s.pair}>
+                        {avatar(t.payerMemberId, payer?.username)}
+                        <View style={[s.second, mine && s.secondMine]}>
+                          {avatar(t.payeeMemberId, payee?.username)}
+                        </View>
                       </View>
-                      <View style={s.flowLine} />
+                      <View style={s.rowText}>
+                        <Text style={s.rowTitle} numberOfLines={1}>
+                          {label(t.payerMemberId, payer?.username)} →{' '}
+                          {label(t.payeeMemberId, payee?.username)}
+                        </Text>
+                        {mine && (
+                          <Text style={ui.caption}>
+                            {t.payeeMemberId === ledger.myMemberId ? '待你收款' : '待你付款'}
+                          </Text>
+                        )}
+                      </View>
+                      <Text style={s.rowAmount}>{yuan(t.amountCents)}</Text>
                     </View>
-                    {party(t.payeeMemberId, payee?.username, '收款人')}
                   </View>
-                  <View style={s.transferAmount}>
-                    <Text style={ui.caption}>转账金额</Text>
-                    <Text style={s.amountText}>{yuan(t.amountCents)}</Text>
-                  </View>
-                </View>
-              );
-            })}
-            <View style={s.notice}>
-              <FigmaAsset asset={expenseAssets.info} />
-              <View style={ui.grow}>
-                <Text style={ui.strong}>发起结算后账本将冻结</Text>
-                <Text style={ui.caption}>不能再记账或加入成员。转账请在应用外完成。</Text>
-              </View>
+                );
+              })}
             </View>
+            <Text style={s.total}>账本总支出 {yuan(plan.expenseTotalCents)}</Text>
           </>
         )}
       </Screen>
@@ -404,38 +416,87 @@ function Preview({
     </>
   );
 }
+type Plan = EndpointOutput<'previewSettlement'>['data'];
+const involves = (t: Plan['transfers'][number], memberId: string) =>
+  t.payerMemberId === memberId || t.payeeMemberId === memberId;
+
+/** The one number each member opens this page for: what they pay or get back. */
+function MyShare({ plan, myMemberId }: { plan: Plan; myMemberId: string }) {
+  const name = (id: string) => plan.members.find((m) => m.memberId === id)?.username ?? '未知成员';
+  const outgoing = plan.transfers.filter((t) => t.payerMemberId === myMemberId);
+  const incoming = plan.transfers.filter((t) => t.payeeMemberId === myMemberId);
+  const sum = (list: typeof plan.transfers) =>
+    list.reduce((total, t) => total + BigInt(t.amountCents), 0n).toString();
+  const [title, amount, color, detail] =
+    outgoing.length > 0
+      ? [
+          '你需要转出',
+          sum(outgoing),
+          colors.danger,
+          `转给 ${outgoing.map((t) => name(t.payeeMemberId)).join('、')}`,
+        ]
+      : incoming.length > 0
+        ? [
+            '你将收到',
+            sum(incoming),
+            colors.success,
+            `来自 ${incoming.map((t) => name(t.payerMemberId)).join('、')}`,
+          ]
+        : ['你不用收付款', '0', colors.text, '你的收支已经平衡'];
+  return (
+    <View style={s.hero}>
+      <Text style={ui.caption}>{title}</Text>
+      <Text style={[s.heroAmount, { color }]}>{yuan(amount)}</Text>
+      <Text style={ui.muted}>{detail}</Text>
+    </View>
+  );
+}
 const s = StyleSheet.create({
   summary: { backgroundColor: colors.background, borderRadius: 12, padding: 16, gap: 10 },
-  hero: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: 16, gap: 10 },
-  transfer: { backgroundColor: colors.surface, borderRadius: radius.xl, overflow: 'hidden' },
-  parties: { flexDirection: 'row', alignItems: 'flex-start', padding: 16, gap: 10 },
-  party: { flex: 1, alignItems: 'center', gap: 4 },
-  partyName: { ...typeScale.body, fontWeight: '600', color: colors.text, textAlign: 'center' },
-  flow: { flexDirection: 'row', alignItems: 'center', width: 72, height: 48 },
-  flowLine: { flex: 1, height: 2, borderRadius: 1, backgroundColor: colors.primary },
-  flowArrow: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.primarySoft,
+  hero: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: 16, gap: 4 },
+  heroAmount: { ...typeScale.hero, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    marginTop: 10,
+  },
+  list: { backgroundColor: colors.surface, borderRadius: radius.xl, overflow: 'hidden' },
+  empty: { padding: 16, gap: 4 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 64,
+    paddingHorizontal: 16,
+  },
+  rowMine: { backgroundColor: colors.primarySoft },
+  pair: { flexDirection: 'row', alignItems: 'center' },
+  second: {
+    marginLeft: -10,
+    padding: 2,
+    borderRadius: 18,
+    backgroundColor: colors.surface,
+  },
+  secondMine: { backgroundColor: colors.primarySoft },
+  rowText: { flex: 1, gap: 2 },
+  rowTitle: { ...typeScale.body, fontWeight: '600', color: colors.text },
+  rowAmount: {
+    ...typeScale.heading,
+    fontWeight: '700',
+    color: colors.text,
+    fontVariant: ['tabular-nums'],
+  },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: 16 },
+  explain: { ...typeScale.caption, color: colors.muted, marginTop: -6 },
+  total: { ...typeScale.caption, color: colors.muted, textAlign: 'center' },
+  footnote: { ...typeScale.caption, color: colors.muted, textAlign: 'center' },
+  iconButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  transferAmount: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    backgroundColor: colors.primarySoft,
-  },
-  amountText: { ...typeScale.title, color: colors.warning, fontVariant: ['tabular-nums'] },
-  notice: {
-    backgroundColor: colors.primarySoft,
-    borderRadius: 20,
-    padding: 16,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
+    backgroundColor: colors.surface,
   },
 });

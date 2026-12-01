@@ -86,3 +86,23 @@ export function AuthorizedImage({
 export function ReceiptImage({ imageId }: { imageId: string }) {
   return <AuthorizedImage imageId={imageId} />;
 }
+
+/** A member's profile photo filling its circle; renders nothing until loaded or on failure. */
+export function AvatarPhoto({ imageId, size }: { imageId: string; size: number }) {
+  const { user } = useAuth();
+  const query = useOnlineQuery(['user', user!.id, 'image', imageId], async () => {
+    const result = await imagesApi.read(imageId);
+    if (result.content.byteLength > MAX_IMAGE_BYTES)
+      throw new ApiError('INVALID_IMAGE', '图片超过允许大小');
+    return imageDataUri(result.content, result.mimeType);
+  });
+  if (!query.data) return null;
+  return (
+    <Image
+      source={{ uri: query.data }}
+      cachePolicy="none"
+      contentFit="cover"
+      style={{ position: 'absolute', width: size, height: size, borderRadius: size / 2 }}
+    />
+  );
+}

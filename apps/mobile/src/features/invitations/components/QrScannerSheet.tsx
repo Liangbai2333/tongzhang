@@ -48,9 +48,7 @@ export function QrScannerSheet({
               <View style={styles.scanFrame} />
             </View>
           </View>
-          <Text style={ui.caption}>
-            将账本创建者的邀请二维码放入框内，识别后将自动核对账本信息。
-          </Text>
+          <Text style={ui.caption}>把邀请二维码放进框内，识别后自动核对账本信息。</Text>
           <InlineError message={error} />
           {error && (
             <Button
@@ -63,7 +61,6 @@ export function QrScannerSheet({
               }}
             />
           )}
-          <Button compact title="改用手输邀请码" variant="outlined" onPress={onClose} />
         </>
       )}
     </Sheet>

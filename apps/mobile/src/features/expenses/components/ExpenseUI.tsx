@@ -5,14 +5,20 @@ import { ui } from '@/components/Screen';
 import { colors } from '@/theme/tokens';
 import { FigmaAsset } from '@/icons/FigmaAsset';
 import { expenseAssets } from '@/icons/expense-assets';
+import { AvatarPhoto } from '@/features/images/components/ReceiptImage';
 export function MemberAvatar({
   name,
   index = 0,
   size = 28,
+  imageId,
+  color,
 }: {
   name: string;
   index?: number;
   size?: number;
+  /** Profile photo; the initial shows underneath until it loads, and if it cannot. */
+  imageId?: string | null;
+  color?: string;
 }) {
   return (
     <View
@@ -21,14 +27,23 @@ export function MemberAvatar({
         width: size,
         height: size,
         borderRadius: size / 2,
-        backgroundColor: [colors.mint, colors.sky, colors.peach, colors.lavender][index % 4],
+        backgroundColor:
+          color ?? [colors.mint, colors.sky, colors.peach, colors.lavender][index % 4],
         alignItems: 'center',
         justifyContent: 'center',
+        overflow: 'hidden',
       }}
     >
-      <Text style={{ color: colors.text, fontWeight: '700', fontSize: size >= 40 ? 18 : 12 }}>
+      <Text
+        style={{
+          color: colors.text,
+          fontWeight: '700',
+          fontSize: size >= 60 ? 24 : size >= 40 ? 18 : 12,
+        }}
+      >
         {Array.from(name).at(-1)}
       </Text>
+      {imageId && <AvatarPhoto imageId={imageId} size={size} />}
     </View>
   );
 }

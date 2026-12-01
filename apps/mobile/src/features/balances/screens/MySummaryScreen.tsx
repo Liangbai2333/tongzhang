@@ -3,7 +3,9 @@ import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Icon } from '@/components/Icon';
 import { Screen, ui } from '@/components/Screen';
+import { ValueText } from '@/components/Transitions';
 import { Touch } from '@/components/Touch';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { EmptyState, RequestState } from '@/components/Feedback';
 import { blocksContent, useOnlineQuery } from '@/lib/use-online-query';
 import { useAuth } from '@/providers/AuthProvider';
@@ -60,28 +62,14 @@ export default function MySummaryScreen() {
         void query.refetch();
       }}
     >
-      <View style={styles.segments} accessibilityRole="tablist">
-        {modes.map((m) => {
-          const selected = mode === m.value;
-          return (
-            <Touch
-              key={m.value}
-              accessibilityRole="tab"
-              accessibilityLabel={`按${m.label}查看`}
-              accessibilityState={{ selected }}
-              style={[styles.segment, selected && styles.segmentSelected]}
-              onPress={() => {
-                setMode(m.value);
-                setOffset(0);
-              }}
-            >
-              <Text style={[styles.segmentText, selected && styles.segmentTextSelected]}>
-                {m.label}
-              </Text>
-            </Touch>
-          );
-        })}
-      </View>
+      <SegmentedControl
+        segments={modes.map((m) => ({ ...m, accessibilityLabel: `按${m.label}查看` }))}
+        value={mode}
+        onChange={(next) => {
+          setMode(next);
+          setOffset(0);
+        }}
+      />
       {mode !== 'all' && (
         <View style={styles.period}>
           <Touch
@@ -118,20 +106,20 @@ export default function MySummaryScreen() {
         <>
           <View style={styles.hero}>
             <Text style={ui.caption}>我应摊</Text>
-            <Text style={ui.amount}>{yuan(summary.sharedCents)}</Text>
+            <ValueText style={ui.amount} value={yuan(summary.sharedCents)} />
             <View style={styles.stats}>
               <View style={ui.grow}>
                 <Text style={ui.caption}>我垫付</Text>
-                <Text style={styles.statValue}>{yuan(summary.paidCents)}</Text>
+                <ValueText style={styles.statValue} value={yuan(summary.paidCents)} />
               </View>
               <View style={ui.grow}>
                 <Text style={ui.caption}>笔数</Text>
-                <Text style={styles.statValue}>{summary.expenseCount} 笔</Text>
+                <ValueText style={styles.statValue} value={`${summary.expenseCount} 笔`} />
               </View>
               {dailyAverage && (
                 <View style={ui.grow}>
                   <Text style={ui.caption}>日均</Text>
-                  <Text style={styles.statValue}>{dailyAverage}</Text>
+                  <ValueText style={styles.statValue} value={dailyAverage} />
                 </View>
               )}
             </View>
@@ -202,22 +190,6 @@ export default function MySummaryScreen() {
   );
 }
 const styles = StyleSheet.create({
-  segments: {
-    flexDirection: 'row',
-    padding: 4,
-    borderRadius: radius.md,
-    backgroundColor: colors.border,
-  },
-  segment: {
-    flex: 1,
-    minHeight: 36,
-    borderRadius: radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  segmentSelected: { backgroundColor: colors.surface },
-  segmentText: { ...typeScale.body, color: colors.muted },
-  segmentTextSelected: { color: colors.text, fontWeight: '600' },
   period: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   step: {
     width: 42,

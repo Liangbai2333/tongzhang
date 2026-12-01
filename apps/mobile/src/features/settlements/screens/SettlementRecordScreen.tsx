@@ -1,7 +1,10 @@
-import { SettledTransferCard } from '../components/SettledTransferCard';
 import { completionAssets } from '../completion-assets';
 import { SettledSummary } from '../components/SettledSummary';
-import { router, Stack } from 'expo-router';
+import { SettledTransferList, formatRegisteredAt } from '../components/SettledTransferCard';
+import { Icon } from '@/components/Icon';
+import { FadeIn } from '@/components/Transitions';
+import { LedgerRecapCard, useLedgerRecap } from '@/features/ledgers/components/LedgerRecapCard';
+import { Stack } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { SettlementActionSheet } from '../components/SettlementActionSheet';
 import { RemindTransferSheet } from '../components/RemindTransferSheet';
@@ -19,7 +22,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { ledgersApi } from '@/features/ledgers/api';
 import { yuan } from '@/features/ledgers/presentation';
 import { FigmaAsset } from '@/icons/FigmaAsset';
-import { colors } from '@/theme/tokens';
+import { colors, iconSize } from '@/theme/tokens';
 import { settlementsApi } from '../api';
 import { settlementsKeys } from '../query-keys';
 import { settlementAssets } from '../assets';
@@ -124,6 +127,21 @@ export default function SettlementRecordScreen({
         backDisabled={action !== null}
         title={`${ledger.name} · ${record?.ledgerStatus === 'SETTLED' ? '已结清' : '结算中'}`}
         variant="ledger"
+        action={
+          settled ? (
+            <Touch
+              accessibilityLabel="复制完整方案"
+              hitSlop={4}
+              disabled={copying}
+              style={s.headerIcon}
+              onPress={() => {
+                void copy();
+              }}
+            >
+              <Icon name="copy" size={iconSize.control} />
+            </Touch>
+          ) : undefined
+        }
         onRefresh={action === null ? refresh : undefined}
         refreshing={query.isRefetching}
         contentStyle={{ paddingTop: 10, gap: settled ? 12 : 16 }}
@@ -163,6 +181,11 @@ export default function SettlementRecordScreen({
                 </>
               )}
               {record.ledgerStatus === 'SETTLED' && !currentLedger.archivedAt && (
+                <Text style={[ui.caption, { textAlign: 'center' }]}>
+                  归档只会从你的列表移出，不影响其他成员。
+                </Text>
+              )}
+              {record.ledgerStatus === 'SETTLED' && !currentLedger.archivedAt && (
                 <Button
                   title="归档账本"
                   icon={<FigmaAsset asset={completionAssets.archiveButton} />}
@@ -188,11 +211,14 @@ export default function SettlementRecordScreen({
         ) : (
           <>
             {settled ? (
-              <SettledSummary
-                total={record.expenseTotalCents}
-                transfers={record.transferCount}
-                members={currentLedger.memberCount}
-              />
+              <>
+                <SettledSummary
+                  total={record.expenseTotalCents}
+                  transfers={record.transferCount}
+                  members={currentLedger.memberCount}
+                />
+                <SettledRecap ledger={currentLedger} />
+              </>
             ) : (
               <View style={{ gap: 10 }}>
                 <Text style={s.frozen}>
@@ -243,10 +269,16 @@ export default function SettlementRecordScreen({
                 <Text style={ui.body}>无需转账，账本已直接结清。</Text>
               </View>
             )}
-            {record.transfers.map((transfer) =>
-              settled ? (
-                <SettledTransferCard key={transfer.id} transfer={transfer} name={name} />
-              ) : (
+            {settled && record.transfers.length > 0 && (
+              <SettledTransferList
+                transfers={record.transfers}
+                members={currentLedger.members}
+                myMemberId={currentLedger.myMemberId}
+                name={name}
+              />
+            )}
+            {!settled &&
+              record.transfers.map((transfer) => (
                 <View key={transfer.id} style={s.transfer}>
                   <View style={ui.between}>
                     <Text style={[s.badge, transfer.status === 'PAID' && s.paid]}>
@@ -339,56 +371,14 @@ export default function SettlementRecordScreen({
                       {transfer.registeredByMemberId
                         ? `${name(transfer.registeredByMemberId)} 登记于 `
                         : '登记于 '}
-                      {new Date(transfer.registeredAt).toLocaleString()}
+                      {formatRegisteredAt(transfer.registeredAt)}
                     </Text>
                   )}
                   {transfer.registrationNote && (
                     <Text style={ui.body}>备注：{transfer.registrationNote}</Text>
                   )}
                 </View>
-              ),
-            )}
-            {settled && (
-              <View
-                style={[
-                  ui.card,
-                  { padding: 0, gap: 0, borderWidth: 1, borderColor: colors.border },
-                ]}
-              >
-                <Touch
-                  accessibilityRole="button"
-                  accessibilityLabel="历史账单"
-                  onPress={() =>
-                    router.dismissTo({
-                      pathname: '/ledgers/[ledgerId]',
-                      params: { ledgerId: ledger.id },
-                    })
-                  }
-                  style={{
-                    minHeight: 52,
-                    justifyContent: 'center',
-                    paddingHorizontal: 16,
-                  }}
-                >
-                  <View style={[ui.row, { gap: 10 }]}>
-                    <View style={s.iconTile}>
-                      <FigmaAsset asset={completionAssets.ledger} />
-                    </View>
-                    <Text style={[ui.strong, ui.grow]}>历史账单</Text>
-                    <FigmaAsset asset={completionAssets.chevron} />
-                  </View>
-                </Touch>
-                <View style={ui.divider} />
-                <View style={[ui.row, { paddingHorizontal: 16, paddingVertical: 10, gap: 10 }]}>
-                  <View style={s.iconTile}>
-                    <FigmaAsset asset={completionAssets.archive} />
-                  </View>
-                  <Text style={[ui.caption, ui.grow]}>
-                    归档只会从你的列表移出，不影响其他成员。
-                  </Text>
-                </View>
-              </View>
-            )}
+              ))}
             {!settled && (
               <View style={s.notice}>
                 <FigmaAsset asset={settlementAssets.info} />
@@ -399,16 +389,6 @@ export default function SettlementRecordScreen({
                   <Text style={ui.caption}>登记已还只做记录，请自行确认对方已收到。</Text>
                 </View>
               </View>
-            )}
-            {settled && (
-              <Button
-                title="复制完整方案"
-                variant="secondary"
-                loading={copying}
-                onPress={() => {
-                  void copy();
-                }}
-              />
             )}
           </>
         )}
@@ -456,17 +436,27 @@ export default function SettlementRecordScreen({
     </>
   );
 }
+/** Once settled, look back at the whole ledger; skipped quietly if statistics cannot load. */
+function SettledRecap({ ledger }: { ledger: Parameters<typeof LedgerRecapCard>[0]['ledger'] }) {
+  const recap = useLedgerRecap(ledger);
+  return recap ? (
+    <FadeIn index={1}>
+      <LedgerRecapCard ledger={ledger} recap={recap} title="回顾这本账" />
+    </FadeIn>
+  ) : null;
+}
+
 const s = StyleSheet.create({
-  settledHeading: { color: colors.text, fontSize: 15, lineHeight: 22, fontWeight: '700' },
-  settledCount: { color: colors.muted, fontSize: 12, lineHeight: 17 },
-  iconTile: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: colors.primarySoft,
+  headerIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: colors.surface,
   },
+  settledHeading: { color: colors.text, fontSize: 15, lineHeight: 22, fontWeight: '700' },
+  settledCount: { color: colors.muted, fontSize: 12, lineHeight: 17 },
   frozen: {
     alignSelf: 'flex-start',
     backgroundColor: colors.primarySoft,

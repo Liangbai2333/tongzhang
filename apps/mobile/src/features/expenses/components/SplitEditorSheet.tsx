@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
-import { formatYuan } from '@tongzhang/domain';
+import { yuanText } from '@/features/ledgers/presentation';
 import { Sheet } from '@/components/Sheet';
 import { Button } from '@/components/Button';
 import { Touch } from '@/components/Touch';
@@ -48,7 +48,7 @@ export function SplitEditorSheet({
       <View style={expenseStyles.card}>
         <View style={ui.between}>
           <Text style={[ui.strong, ui.grow]}>{title || '本次消费'}</Text>
-          <Text style={ui.heading}>¥{formatYuan(total)}</Text>
+          <Text style={ui.heading}>{yuanText(total)}</Text>
         </View>
       </View>
       <View style={s.modes}>
@@ -113,7 +113,7 @@ export function SplitEditorSheet({
                   <View style={[s.checkbox, selected && s.active]}>
                     {selected && <FigmaAsset asset={expenseAssets.check} />}
                   </View>
-                  <MemberAvatar name={member.username} index={i} />
+                  <MemberAvatar name={member.username} index={i} imageId={member.avatarImageId} />
                   <Text style={[ui.body, ui.grow]}>{member.username}</Text>
                 </View>
               </Touch>
@@ -133,7 +133,7 @@ export function SplitEditorSheet({
                 <Text style={selected ? ui.strong : ui.caption}>
                   {selected
                     ? preview.find((p) => p.memberId === member.id)
-                      ? `¥${formatYuan(preview.find((p) => p.memberId === member.id)!.amountCents)}`
+                      ? yuanText(preview.find((p) => p.memberId === member.id)!.amountCents)
                       : '—'
                     : '不参与'}
                 </Text>
@@ -146,7 +146,7 @@ export function SplitEditorSheet({
           <Text style={ui.strong}>
             {previewError
               ? '待核对'
-              : `¥${formatYuan(preview.reduce((sum, p) => sum + p.amountCents, 0n))}`}
+              : yuanText(preview.reduce((sum, p) => sum + p.amountCents, 0n))}
           </Text>
         </View>
       </View>

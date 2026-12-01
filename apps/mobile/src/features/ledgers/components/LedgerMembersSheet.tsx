@@ -1,3 +1,4 @@
+import { MemberAvatar } from '@/features/expenses/components/ExpenseUI';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { EndpointOutput } from '@tongzhang/contracts';
@@ -70,8 +71,14 @@ export function LedgerMembersSheet({
         />
       ) : (
         <>
-          {ledger.members.map((member) => (
+          {ledger.members.map((member, index) => (
             <View key={member.id} style={styles.row}>
+              <MemberAvatar
+                name={member.username}
+                index={index}
+                size={34}
+                imageId={member.avatarImageId}
+              />
               <Text style={styles.name}>
                 {member.username}
                 {member.userId === userId ? '（我）' : ''}
@@ -112,7 +119,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
+    gap: 10,
   },
   name: { flex: 1, fontSize: 15, lineHeight: 22, color: colors.text },
   role: { fontSize: 15, lineHeight: 22, color: colors.text },

@@ -44,6 +44,7 @@ import { DateSheet } from './DateSheet';
 import { SplitEditorSheet } from './SplitEditorSheet';
 import { ExpenseRow, MemberAvatar, expenseStyles } from './ExpenseUI';
 import { takeDraft } from '../draft-handoff';
+import { markRecentExpense } from '../recent-expense';
 import type { AppliedExpenseDraft } from '../ai-draft';
 
 type ExpenseFormProps = {
@@ -150,7 +151,8 @@ export function ExpenseForm({
   } catch {
     /* Unfinished form has no fabricated monetary preview. */
   }
-  const payerName = ledger.members.find((m) => m.id === payer)?.username ?? '';
+  const payerMember = ledger.members.find((m) => m.id === payer);
+  const payerName = payerMember?.username ?? '';
   const open = (next: typeof panel) => {
     if (disabled) return;
     Keyboard.dismiss();
@@ -229,6 +231,7 @@ export function ExpenseForm({
         if (result) {
           void client.invalidateQueries({ queryKey: ['user', userId] });
           toast('已记一笔');
+          markRecentExpense(result.data.id);
           if (onSaved) onSaved(result.data);
           else
             router.replace({
@@ -403,7 +406,7 @@ export function ExpenseForm({
         </View>
         <View style={expenseStyles.infoCard}>
           <ExpenseRow label="付款人" disabled={disabled} onPress={() => open('payer')}>
-            <MemberAvatar name={payerName} />
+            <MemberAvatar name={payerName} imageId={payerMember?.avatarImageId} />
             <Text style={[ui.strong, { flexShrink: 1 }]}>{payerName}</Text>
           </ExpenseRow>
           <View style={ui.divider} />

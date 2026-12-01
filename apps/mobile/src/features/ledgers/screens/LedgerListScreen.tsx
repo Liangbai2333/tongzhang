@@ -4,16 +4,18 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { blocksContent } from '@/lib/use-online-query';
 import { Screen, ui } from '@/components/Screen';
+import { FadeIn, ValueText } from '@/components/Transitions';
 import { Button } from '@/components/Button';
 import { Touch } from '@/components/Touch';
 import { EmptyState, InlineError, RequestState, requestErrorMessage } from '@/components/Feedback';
 import { useAuth } from '@/providers/AuthProvider';
 import { Icon } from '@/components/Icon';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { colors, coverColors, iconSize, radius, typeScale } from '@/theme/tokens';
 import { ledgersApi } from '../api';
 import { ledgersKeys } from '../query-keys';
 import { LedgerCover } from '../components/LedgerCover';
-import { LedgerActionsMenu } from '../components/LedgerActionsMenu';
+import { GettingStarted } from '../components/GettingStarted';
 import { NotificationsSheet } from '@/features/profile/components/NotificationsSheet';
 import { netAmount, netColor, netLabel, statusLabels, yuan } from '../presentation';
 
@@ -24,7 +26,6 @@ export default function LedgerListScreen() {
     /** Set by other tabs; the list stays mounted, so later values must be followed too. */
     view?: 'archived' | 'current';
   }>();
-  const [menu, setMenu] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [archived, setArchived] = useState(view === 'archived');
   useEffect(() => {
@@ -81,10 +82,10 @@ export default function LedgerListScreen() {
             <Icon name="bell" size={iconSize.control} />
           </Touch>
           <Touch
-            accessibilityLabel="创建或加入账本"
+            accessibilityLabel="新建账本"
             hitSlop={4}
             style={styles.iconButton}
-            onPress={() => setMenu(true)}
+            onPress={() => router.push('/ledgers/create')}
           >
             <Icon name="plus" size={iconSize.control} />
           </Touch>
@@ -93,10 +94,18 @@ export default function LedgerListScreen() {
       tabRoot
       refreshing={query.isRefetching}
       onRefresh={() => {
-        setMenu(false);
         void refetch();
       }}
     >
+      <SegmentedControl
+        segments={[
+          { value: false, label: '当前账本' },
+          { value: true, label: '已归档账本' },
+        ]}
+        value={archived}
+        disabled={query.isFetching}
+        onChange={selectArchived}
+      />
       {archivedNotice && !archived && !loading && !failed && (
         <View style={[ui.card, { backgroundColor: colors.mint }]}>
           <Text accessibilityLiveRegion="polite" style={ui.strong}>
@@ -120,16 +129,18 @@ export default function LedgerListScreen() {
             <View style={styles.totals}>
               <View style={ui.grow}>
                 <Text style={ui.caption}>待收回</Text>
-                <Text style={[styles.total, owedToMe > 0n && { color: colors.success }]}>
-                  {yuan(owedToMe.toString())}
-                </Text>
+                <ValueText
+                  style={[styles.total, owedToMe > 0n && { color: colors.success }]}
+                  value={yuan(owedToMe.toString())}
+                />
               </View>
               <View style={styles.totalsDivider} />
               <View style={ui.grow}>
                 <Text style={ui.caption}>待支付</Text>
-                <Text style={[styles.total, iOwe > 0n && { color: colors.danger }]}>
-                  {yuan(iOwe.toString())}
-                </Text>
+                <ValueText
+                  style={[styles.total, iOwe > 0n && { color: colors.danger }]}
+                  value={yuan(iOwe.toString())}
+                />
               </View>
             </View>
           ) : (
@@ -137,33 +148,9 @@ export default function LedgerListScreen() {
           )}
         </View>
       )}
-      <View style={styles.segments} accessibilityRole="tablist">
-        {(
-          [
-            [false, '当前账本'],
-            [true, '已归档账本'],
-          ] as const
-        ).map(([value, label]) => {
-          const selected = archived === value;
-          return (
-            <Touch
-              key={label}
-              accessibilityRole="tab"
-              accessibilityLabel={label}
-              accessibilityState={{ selected }}
-              disabled={query.isFetching}
-              style={[styles.segment, selected && styles.segmentSelected]}
-              onPress={() => {
-                if (!selected) selectArchived(value);
-              }}
-            >
-              <Text style={[styles.segmentText, selected && styles.segmentTextSelected]}>
-                {label}
-              </Text>
-            </Touch>
-          );
-        })}
-      </View>
+      {!archived && !loading && !failed && ledgers.length > 0 && (
+        <GettingStarted userId={user!.id} ledgers={ledgers} />
+      )}
       {loading || failed ? (
         <RequestState
           loading={loading}
@@ -205,53 +192,60 @@ export default function LedgerListScreen() {
             </EmptyState>
           )}
           <View style={styles.list}>
-            {ledgers.map((ledger) => {
+            {ledgers.map((ledger, index) => {
               const net = BigInt(ledger.myRemainingNetCents);
               const settled = ledger.status === 'SETTLED';
               return (
-                <Touch
-                  key={ledger.id}
-                  accessibilityLabel={`打开账本 ${ledger.name}`}
-                  style={[
-                    styles.card,
-                    {
-                      backgroundColor: ledger.coverImageId
-                        ? colors.surface
-                        : coverColors[ledger.coverKey ?? 'plain'],
-                    },
-                  ]}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/ledgers/[ledgerId]',
-                      params: { ledgerId: ledger.id },
-                    })
-                  }
-                >
-                  <LedgerCover imageId={ledger.coverImageId} coverKey={ledger.coverKey} size={42} />
-                  <View style={ui.grow}>
-                    <Text style={styles.name} numberOfLines={1}>
-                      {ledger.name}
-                    </Text>
-                    <Text style={ui.caption} numberOfLines={1}>
-                      {ledger.status === 'ACTIVE' ? '' : `${statusLabels[ledger.status]} · `}
-                      {ledger.memberCount} 人 · 总支出 {yuan(ledger.expenseTotalCents)}
-                    </Text>
-                  </View>
-                  {settled || net === 0n ? (
-                    <Text style={[styles.settledText, settled && styles.successText]}>
-                      {settled ? '已结清' : '已平衡'}
-                    </Text>
-                  ) : (
-                    <View style={styles.net}>
-                      <Text style={ui.caption}>{netLabel(ledger.myRemainingNetCents)}</Text>
-                      <Text
-                        style={[styles.netAmount, { color: netColor(ledger.myRemainingNetCents) }]}
-                      >
-                        {netAmount(ledger.myRemainingNetCents)}
+                <FadeIn key={ledger.id} index={index}>
+                  <Touch
+                    accessibilityLabel={`打开账本 ${ledger.name}`}
+                    style={[
+                      styles.card,
+                      {
+                        backgroundColor: ledger.coverImageId
+                          ? colors.surface
+                          : coverColors[ledger.coverKey ?? 'plain'],
+                      },
+                    ]}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/ledgers/[ledgerId]',
+                        params: { ledgerId: ledger.id },
+                      })
+                    }
+                  >
+                    <LedgerCover
+                      imageId={ledger.coverImageId}
+                      coverKey={ledger.coverKey}
+                      size={42}
+                    />
+                    <View style={ui.grow}>
+                      <Text style={styles.name} numberOfLines={1}>
+                        {ledger.name}
+                      </Text>
+                      <Text style={ui.caption} numberOfLines={1}>
+                        {ledger.status === 'ACTIVE' ? '' : `${statusLabels[ledger.status]} · `}
+                        {ledger.memberCount} 人 · 总支出 {yuan(ledger.expenseTotalCents)}
                       </Text>
                     </View>
-                  )}
-                </Touch>
+                    {settled || net === 0n ? (
+                      <Text style={[styles.settledText, settled && styles.successText]}>
+                        {settled ? '已结清' : '已平衡'}
+                      </Text>
+                    ) : (
+                      <View style={styles.net}>
+                        <Text style={ui.caption}>{netLabel(ledger.myRemainingNetCents)}</Text>
+                        <ValueText
+                          style={[
+                            styles.netAmount,
+                            { color: netColor(ledger.myRemainingNetCents) },
+                          ]}
+                          value={netAmount(ledger.myRemainingNetCents)}
+                        />
+                      </View>
+                    )}
+                  </Touch>
+                </FadeIn>
               );
             })}
           </View>
@@ -268,7 +262,6 @@ export default function LedgerListScreen() {
           )}
         </>
       )}
-      <LedgerActionsMenu visible={menu} onClose={() => setMenu(false)} />
       <NotificationsSheet
         visible={notificationsOpen}
         userId={user!.id}
@@ -298,22 +291,6 @@ const styles = StyleSheet.create({
   totals: { flexDirection: 'row', alignItems: 'stretch', gap: 16 },
   totalsDivider: { width: 1, backgroundColor: colors.border },
   total: { ...typeScale.title, color: colors.text, fontVariant: ['tabular-nums'], marginTop: 2 },
-  segments: {
-    flexDirection: 'row',
-    padding: 4,
-    borderRadius: radius.md,
-    backgroundColor: colors.border,
-  },
-  segment: {
-    flex: 1,
-    minHeight: 40,
-    borderRadius: radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  segmentSelected: { backgroundColor: colors.surface },
-  segmentText: { ...typeScale.body, color: colors.muted },
-  segmentTextSelected: { color: colors.text, fontWeight: '600' },
   list: { gap: 10 },
   emptyActions: { flexDirection: 'row', gap: 10, marginTop: 6 },
   card: {

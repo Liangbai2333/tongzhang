@@ -22,6 +22,4 @@ export const expenseAssets = {
   selected: { icon: 'checkCircle', color: colors.text, width: 16, height: 16 },
   done: { icon: 'checkCircle', color: colors.text, width: 16, height: 16 },
   preview: { icon: 'swap', color: colors.text, width: 16, height: 16 },
-  arrow: { icon: 'arrowLeft', color: colors.primary, width: 14, height: 14 },
-  info: { icon: 'info', color: colors.warning, width: 16, height: 16 },
 } as const;

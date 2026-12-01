@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { uuidSchema } from '@tongzhang/contracts';
 import { Screen, ui } from '@/components/Screen';
+import { ValueText } from '@/components/Transitions';
 import { Button } from '@/components/Button';
 import { Touch } from '@/components/Touch';
 import { FigmaAsset } from '@/icons/FigmaAsset';
@@ -22,7 +23,8 @@ import { ledgersApi } from '../api';
 import { ledgersKeys } from '../query-keys';
 import { EmptyLedger } from '../components/EmptyLedger';
 import { LedgerCover } from '../components/LedgerCover';
-import { netAmount, netColor, netLabel, statusLabels, yuan } from '../presentation';
+import { RecapShareButton, useLedgerRecap } from '../components/LedgerRecapCard';
+import { netAmount, netColor, netLabel, statusLabels, yuan, yuanText } from '../presentation';
 
 export default function LedgerDetailScreen() {
   const { ledgerId } = useLocalSearchParams<{ ledgerId: string }>();
@@ -48,6 +50,8 @@ function LedgerPage({ ledgerId }: { ledgerId: string }) {
   const loading = valid && blocksContent(query);
   const ready = valid && !loading && !query.isError && ledger;
   const empty = ready && ledger.status === 'ACTIVE' && ledger.expenseTotalCents === '0';
+  const settled = ready && ledger.status === 'SETTLED';
+  const recap = useLedgerRecap(ledger, Boolean(ready) && !empty);
   const invite = () =>
     router.push({ pathname: '/ledgers/[ledgerId]/invitation', params: { ledgerId } });
   return (
@@ -184,37 +188,58 @@ function LedgerPage({ ledgerId }: { ledgerId: string }) {
                     <FigmaAsset asset={expenseAssets.memberChevron} />
                   </View>
                 </Touch>
-                <View style={styles.statusChip}>
-                  <Text style={styles.statusText}>{statusLabels[ledger.status]}</Text>
+                <View style={styles.heroActions}>
+                  {/* A plain label, not a pill, so it never reads as a second button. */}
+                  <View style={styles.status}>
+                    <View
+                      style={[styles.statusDot, { backgroundColor: statusDot[ledger.status] }]}
+                    />
+                    <Text style={styles.statusText}>{statusLabels[ledger.status]}</Text>
+                  </View>
+                  {recap && <RecapShareButton compact ledger={ledger} recap={recap} />}
                 </View>
               </View>
               <View style={styles.netRow}>
-                <View style={styles.net}>
-                  <Text style={ui.caption}>{netLabel(ledger.myRemainingNetCents)}</Text>
-                  <Text
-                    style={[
-                      ui.amount,
-                      BigInt(ledger.myRemainingNetCents) !== 0n && {
-                        color: netColor(ledger.myRemainingNetCents),
-                      },
-                    ]}
-                  >
-                    {netAmount(ledger.myRemainingNetCents)}
-                  </Text>
-                </View>
+                {settled ? (
+                  // Once settled there is nothing left to pay; lead with what the trip cost.
+                  <View style={styles.net}>
+                    <Text style={ui.caption}>一共花了</Text>
+                    <ValueText style={ui.amount} value={yuan(ledger.expenseTotalCents)} />
+                    {recap && (
+                      <Text style={ui.caption}>
+                        {recap.expenseCount} 笔 · {recap.days} 天
+                      </Text>
+                    )}
+                  </View>
+                ) : (
+                  <View style={styles.net}>
+                    <Text style={ui.caption}>{netLabel(ledger.myRemainingNetCents)}</Text>
+                    <ValueText
+                      style={[
+                        ui.amount,
+                        BigInt(ledger.myRemainingNetCents) !== 0n && {
+                          color: netColor(ledger.myRemainingNetCents),
+                        },
+                      ]}
+                      value={netAmount(ledger.myRemainingNetCents)}
+                    />
+                  </View>
+                )}
                 <LedgerCover coverKey={ledger.coverKey} imageId={ledger.coverImageId} size={68} />
               </View>
               <View style={styles.stats}>
                 {(
                   [
-                    ['总支出', ledger.expenseTotalCents],
-                    ['我垫付', ledger.myPaidCents],
-                    ['我应摊', ledger.mySharedCents],
+                    settled
+                      ? ['人均', recap ? yuanText(recap.perPersonCents) : '—']
+                      : ['总支出', yuan(ledger.expenseTotalCents)],
+                    ['我垫付', yuan(ledger.myPaidCents)],
+                    ['我应摊', yuan(ledger.mySharedCents)],
                   ] as const
-                ).map(([label, cents]) => (
+                ).map(([label, value]) => (
                   <View key={label} style={ui.grow}>
                     <Text style={ui.caption}>{label}</Text>
-                    <Text style={styles.statValue}>{yuan(cents)}</Text>
+                    <ValueText style={styles.statValue} value={value} />
                   </View>
                 ))}
               </View>
@@ -304,6 +329,12 @@ function LedgerPage({ ledgerId }: { ledgerId: string }) {
     </Screen>
   );
 }
+const statusDot = {
+  ACTIVE: colors.success,
+  SETTLING: colors.warning,
+  SETTLED: colors.muted,
+} as const;
+
 const styles = StyleSheet.create({
   readonly: {
     flexDirection: 'row',
@@ -324,12 +355,8 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     backgroundColor: 'rgba(255,255,255,0.7)',
   },
-  statusChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.sm,
-    backgroundColor: 'rgba(255,255,255,0.7)',
-  },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4 },
+  statusDot: { width: 6, height: 6, borderRadius: 3 },
   statusText: { ...typeScale.caption, fontWeight: '600', color: colors.text },
   pillText: { ...typeScale.body, color: colors.text },
   netRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -348,5 +375,6 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   actions: { flexDirection: 'row', gap: 10 },
+  heroActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   entry: { flexDirection: 'row', gap: 10 },
 });

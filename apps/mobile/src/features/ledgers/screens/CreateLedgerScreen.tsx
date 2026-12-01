@@ -9,17 +9,15 @@ import { Screen, ui } from '@/components/Screen';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { Touch } from '@/components/Touch';
+import { Icon } from '@/components/Icon';
 import { InlineError, requestErrorMessage } from '@/components/Feedback';
 import { useAuth } from '@/providers/AuthProvider';
 import { useIdempotentWrite } from '@/lib/use-idempotent-write';
-import { colors, radius, typeScale } from '@/theme/tokens';
-import { FigmaAsset } from '@/icons/FigmaAsset';
-import { ledgerAssets } from '@/icons/ledger-assets';
+import { colors, iconSize, radius, typeScale } from '@/theme/tokens';
 import { ledgersApi } from '../api';
 import { ledgersKeys } from '../query-keys';
 import { covers, type CoverKey } from '../presentation';
-import { LedgerCover } from '../components/LedgerCover';
-import { CoverArt } from '../components/CoverArt';
+import { CoverArt, coverArtBackground } from '../components/CoverArt';
 
 export default function CreateLedgerScreen() {
   const { user } = useAuth();
@@ -101,11 +99,37 @@ export default function CreateLedgerScreen() {
           </>
         }
       >
-        <Text style={ui.title}>给这次相聚起个名字</Text>
+        <View
+          style={[
+            styles.hero,
+            { backgroundColor: cover.value ? colors.text : coverArtBackground[coverKey] },
+          ]}
+        >
+          {cover.value ? (
+            <Image
+              accessibilityLabel="自定义封面预览"
+              source={{ uri: cover.value.uri }}
+              cachePolicy="none"
+              contentFit="cover"
+              style={StyleSheet.absoluteFill}
+            />
+          ) : (
+            <View style={styles.heroArt}>
+              <CoverArt coverKey={coverKey} width={160} height={168} />
+            </View>
+          )}
+          <View style={[styles.heroText, cover.value && styles.heroTextOnImage]}>
+            <Text numberOfLines={2} style={[styles.heroName, !name.trim() && styles.heroEmpty]}>
+              {name.trim() || '账本名称'}
+            </Text>
+            <Text style={ui.caption}>
+              {cover.value ? '自定义封面' : covers[coverKey].label} · 创建后邀请朋友
+            </Text>
+          </View>
+        </View>
         <Field
           label="账本名称"
           placeholder="例如：鼓山一日"
-          variant="inset"
           value={name}
           maxLength={40}
           editable={!locked}
@@ -115,128 +139,132 @@ export default function CreateLedgerScreen() {
             setFieldError(undefined);
           }}
         />
-        <View style={styles.coverSection}>
-          <View style={styles.label}>
-            <View style={styles.marker} />
-            <Text style={ui.muted}>账本封面</Text>
-          </View>
-          {cover.value ? (
-            <View style={{ gap: 10 }}>
-              <Image
-                accessibilityLabel="自定义封面预览"
-                source={{ uri: cover.value.uri }}
-                cachePolicy="none"
-                contentFit="cover"
-                style={{ width: '100%', height: 180, borderRadius: 20 }}
-              />
-              <Text style={ui.caption}>已选择自定义封面</Text>
-            </View>
-          ) : (
-            <LedgerCover coverKey={coverKey} preview />
-          )}
+        <View style={styles.section}>
+          <Text style={ui.caption}>封面</Text>
           <View style={styles.choices}>
-            {(Object.keys(covers) as CoverKey[]).map((key) => (
-              <Touch
-                key={key}
-                accessibilityRole="radio"
-                accessibilityLabel={covers[key].label}
-                accessibilityState={{
-                  selected: !cover.value && key === coverKey,
-                  disabled: locked,
-                }}
-                disabled={locked}
-                onPress={() => {
-                  cover.remove();
-                  setCoverKey(key);
-                }}
-                style={[styles.choice, !cover.value && key === coverKey && styles.choiceSelected]}
-              >
-                <View style={styles.choiceContent}>
-                  <View style={styles.choiceArt}>
-                    <CoverArt coverKey={key} width={56} />
+            {(Object.keys(covers) as CoverKey[]).map((key) => {
+              const selected = !cover.value && key === coverKey;
+              return (
+                <Touch
+                  key={key}
+                  accessibilityRole="radio"
+                  accessibilityLabel={covers[key].label}
+                  accessibilityState={{ selected, disabled: locked }}
+                  disabled={locked}
+                  onPress={() => {
+                    cover.remove();
+                    setCoverKey(key);
+                  }}
+                  style={styles.choice}
+                >
+                  <View style={[styles.choiceArt, selected && styles.choiceSelected]}>
+                    <CoverArt coverKey={key} width={52} />
                   </View>
-                  <Text
-                    style={[
-                      styles.choiceText,
-                      !cover.value && key === coverKey && styles.selectedText,
-                    ]}
-                  >
-                    {
-                      ({ mountain: '山野', dining: '聚餐', city: '城市', plain: '日常' } as const)[
-                        key
-                      ]
-                    }
+                  <Text style={[styles.choiceText, selected && styles.selectedText]}>
+                    {shortCoverLabels[key]}
                   </Text>
-                </View>
-              </Touch>
-            ))}
-          </View>
-          <Touch
-            style={styles.upload}
-            accessibilityRole="button"
-            accessibilityLabel="从相册选择自定义封面"
-            disabled={locked}
-            onPress={() => {
-              void cover.select(false);
-            }}
-          >
-            <View style={[ui.row, { gap: 10 }]}>
-              <View style={styles.addTile}>
-                <FigmaAsset asset={ledgerAssets.add} />
+                </Touch>
+              );
+            })}
+            <Touch
+              accessibilityRole="button"
+              accessibilityLabel="从相册选择自定义封面"
+              disabled={locked}
+              onPress={() => {
+                void cover.select(false);
+              }}
+              style={styles.choice}
+            >
+              <View style={[styles.choiceArt, styles.photo, cover.value && styles.choiceSelected]}>
+                <Icon name="image" size={iconSize.control} color={colors.muted} />
               </View>
-              <Text style={[ui.muted, ui.grow]}>上传自己的封面图片</Text>
-              <Text style={ui.caption}>{cover.busy ? '处理中' : '选择图片'}</Text>
-            </View>
-          </Touch>
+              <Text style={[styles.choiceText, cover.value && styles.selectedText]}>
+                {cover.busy ? '处理中' : '相册'}
+              </Text>
+            </Touch>
+          </View>
         </View>
-        <View style={styles.notice}>
-          <FigmaAsset asset={ledgerAssets.info} />
-          <Text style={[ui.caption, ui.grow]}>创建后可邀请成员，最多 12 人。</Text>
-        </View>
+        <Touch
+          accessibilityLabel="有邀请码？加入账本"
+          disabled={locked}
+          style={styles.join}
+          onPress={() => router.replace('/invitations/join')}
+        >
+          <View style={styles.joinIcon}>
+            <Icon name="users" size={iconSize.control} />
+          </View>
+          <View style={ui.grow}>
+            <Text style={styles.joinTitle}>有邀请码？</Text>
+            <Text style={ui.caption}>加入朋友已经建好的账本</Text>
+          </View>
+          <Icon name="chevronRight" size={iconSize.control} color={colors.muted} />
+        </Touch>
       </Screen>
     </>
   );
 }
+const shortCoverLabels: Record<CoverKey, string> = {
+  mountain: '山野',
+  dining: '聚餐',
+  city: '城市',
+  plain: '日常',
+};
 const styles = StyleSheet.create({
-  label: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  marker: { width: 3, height: 14, borderRadius: 2, backgroundColor: colors.primary },
-  coverSection: { gap: 10 },
-  choices: { flexDirection: 'row', gap: 10 },
-  choice: {
-    flex: 1,
-    padding: 6,
-    borderRadius: radius.lg,
-    borderWidth: 2,
+  hero: {
+    height: 168,
+    borderRadius: radius.xl,
+    overflow: 'hidden',
+    justifyContent: 'flex-end',
+  },
+  heroArt: { position: 'absolute', top: 0, right: 0 },
+  heroText: { padding: 16, paddingRight: 160, gap: 4 },
+  heroTextOnImage: {
+    margin: 10,
+    paddingRight: 16,
+    alignSelf: 'flex-start',
+    borderRadius: radius.md,
+    backgroundColor: 'rgba(255,255,255,0.9)',
+  },
+  heroName: { ...typeScale.title, fontWeight: '700', color: colors.text },
+  heroEmpty: { color: colors.muted },
+  section: { gap: 8 },
+  choices: { flexDirection: 'row', justifyContent: 'space-between' },
+  choice: { alignItems: 'center', gap: 6 },
+  choiceArt: {
+    width: 58,
+    height: 58,
+    borderRadius: radius.md,
+    borderWidth: 3,
     borderColor: 'transparent',
-    backgroundColor: colors.surface,
+    overflow: 'hidden',
   },
   choiceSelected: { borderColor: colors.primary },
-  choiceContent: { alignItems: 'center', gap: 6 },
-  choiceArt: { width: 56, height: 56, borderRadius: radius.sm, overflow: 'hidden' },
-  choiceText: { ...typeScale.caption, color: colors.muted },
-  selectedText: { fontWeight: '700', color: colors.text },
-  upload: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-  },
-  addTile: {
-    width: 28,
-    height: 28,
-    backgroundColor: colors.primarySoft,
-    borderRadius: 8,
+  photo: {
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderStyle: 'dashed',
   },
-  notice: {
-    backgroundColor: colors.primarySoft,
-    borderRadius: 16,
-    padding: 16,
+  choiceText: { ...typeScale.caption, color: colors.muted },
+  selectedText: { fontWeight: '700', color: colors.text },
+  join: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    minHeight: 64,
+    marginTop: 16,
+    paddingHorizontal: 16,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
   },
+  joinIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primarySoft,
+  },
+  joinTitle: { ...typeScale.body, fontWeight: '600', color: colors.text },
 });

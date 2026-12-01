@@ -218,7 +218,14 @@ export default function ExpenseDetailScreen() {
               <Text style={s.cardTitle}>分摊 · {expense.splits.length} 人</Text>
               {expense.splits.map((split, i) => (
                 <View key={split.memberId} style={[s.member, i > 0 && s.divider]}>
-                  <MemberAvatar name={split.username} index={i} />
+                  <MemberAvatar
+                    name={split.username}
+                    index={i}
+                    imageId={
+                      ledgerQuery.data?.data.members.find((m) => m.id === split.memberId)
+                        ?.avatarImageId
+                    }
+                  />
                   <Text style={[ui.body, ui.grow]} numberOfLines={1}>
                     {split.username}
                     {split.shares === null ? '' : ` · ${split.shares} 份`}
@@ -310,18 +317,18 @@ export default function ExpenseDetailScreen() {
                   }}
                 />
               )}
-              <Button
-                compact
-                title={deleteWrite.uncertain ? '回到账本查看' : '取消'}
-                variant="quiet"
-                disabled={deleteWrite.busy}
-                onPress={() => {
-                  if (deleteWrite.uncertain) {
+              {deleteWrite.uncertain && (
+                <Button
+                  compact
+                  title="回到账本查看"
+                  variant="quiet"
+                  disabled={deleteWrite.busy}
+                  onPress={() => {
                     setConfirmDelete(false);
                     router.replace({ pathname: '/ledgers/[ledgerId]', params: { ledgerId } });
-                  } else closeDeleteSheet();
-                }}
-              />
+                  }}
+                />
+              )}
             </Sheet>
           </>
         )}

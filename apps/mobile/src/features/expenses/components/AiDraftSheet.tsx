@@ -7,6 +7,7 @@ import { InlineError } from '@/components/Feedback';
 import { Sheet } from '@/components/Sheet';
 import { ui } from '@/components/Screen';
 import { Icon } from '@/components/Icon';
+import { ShimmerText, ThinkingOrb } from '@/components/AiEffects';
 import { colors, iconSize, radius, typeScale } from '@/theme/tokens';
 import {
   aiDraftErrorFeedback,
@@ -18,6 +19,11 @@ import {
 } from '../ai-draft';
 import { expensesApi } from '../api';
 import type { Ledger } from '../presentation';
+
+/** Warm orb on the soft-yellow status row, in the app's own accent. */
+const ORB_COLOR = '#E57300';
+/** Shimmer base: a muted warm brown, so the deep-orange sweep reads clearly against it. */
+const THINKING_BASE = '#A88A63';
 
 type AiDraftSheetProps = {
   visible: boolean;
@@ -148,7 +154,7 @@ export function AiDraftSheet({
       }}
     >
       <Text style={ui.caption}>AI 只帮你填表，核对后由你保存。</Text>
-      <View style={[s.composer, focused && s.composerFocused]}>
+      <View style={[s.composer, (focused || busy) && s.composerActive]}>
         <TextInput
           accessibilityLabel="消费描述"
           placeholder="描述这笔消费：买了什么、多少钱、谁付的"
@@ -229,30 +235,36 @@ export function AiDraftSheet({
           }}
         />
       )}
-      {feedback?.kind !== 'unavailable' && feedback?.kind !== 'frozen' && (
-        <Button
-          compact
-          title={
-            busy
-              ? 'AI 正在识别…'
-              : feedback?.manualRetryAllowed
-                ? (feedback.actionLabel ?? '手动重试解析')
-                : '识别并填写'
-          }
-          icon={busy ? undefined : <Icon name="sparkle" size={iconSize.control} />}
-          loading={busy}
-          onPress={() => {
-            void parse();
-          }}
-        />
+      {busy ? (
+        <View
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel="AI 正在识别"
+          style={s.thinking}
+        >
+          <ThinkingOrb size={30} color={ORB_COLOR} />
+          <ShimmerText style={s.thinkingText} color={THINKING_BASE}>
+            AI 正在识别…
+          </ShimmerText>
+        </View>
+      ) : (
+        feedback?.kind !== 'unavailable' &&
+        feedback?.kind !== 'frozen' && (
+          <Button
+            compact
+            title={
+              feedback?.manualRetryAllowed ? (feedback.actionLabel ?? '手动重试解析') : '识别并填写'
+            }
+            icon={<Icon name="sparkle" size={iconSize.control} />}
+            onPress={() => {
+              void parse();
+            }}
+          />
+        )
       )}
-      <Button
-        compact
-        title={feedback?.kind === 'unavailable' ? '手动填写' : '取消'}
-        variant="quiet"
-        disabled={busy}
-        onPress={feedback?.kind === 'unavailable' && onManual ? onManual : onClose}
-      />
+      {feedback?.kind === 'unavailable' && (
+        <Button compact title="手动填写" variant="quiet" onPress={onManual ?? onClose} />
+      )}
     </Sheet>
   );
 }
@@ -268,7 +280,19 @@ const s = StyleSheet.create({
     paddingBottom: 6,
     gap: 6,
   },
-  composerFocused: { borderColor: colors.primary, backgroundColor: colors.surface },
+  composerActive: { borderColor: colors.primary, backgroundColor: colors.surface },
+  thinking: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    // Mirrors the compact button it replaces (height, radius, centred icon + label), so the
+    // sheet does not jump and the swap reads as the same control changing state.
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: colors.primarySoft,
+  },
+  thinkingText: { ...typeScale.body, fontWeight: '600', color: colors.text },
   input: {
     ...typeScale.body,
     minHeight: 68,

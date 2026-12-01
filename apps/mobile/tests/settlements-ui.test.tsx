@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
-import { router } from 'expo-router';
 import { setStringAsync } from 'expo-clipboard';
 import type { EndpointOutput } from '@tongzhang/contracts';
 import SettlementPreviewScreen from '../src/features/settlements/screens/SettlementPreviewScreen';
@@ -15,6 +14,10 @@ const otherId = '00000000-0000-4000-8000-000000000003';
 let mockUserId = userId;
 let mockKeyNumber = 0;
 let mockLedgerId = ledgerId;
+// The settled-ledger recap reads A20; it is covered in ledgers-ui, so keep it offline here.
+jest.mock('../src/features/balances/api', () => ({
+  balancesApi: { getStatistics: jest.fn(async () => Promise.reject(new Error('offline'))) },
+}));
 jest.mock('../src/providers/AuthProvider', () => ({
   useAuth: () => ({ user: { id: mockUserId } }),
 }));
@@ -79,6 +82,7 @@ const ledger: EndpointOutput<'getLedger'>['data'] = {
       id: userId,
       userId,
       username: '小安',
+      avatarImageId: null,
       role: 'CREATOR',
       joinedAt: timestamp,
       netCents: '6000',
@@ -88,6 +92,7 @@ const ledger: EndpointOutput<'getLedger'>['data'] = {
       id: otherId,
       userId: otherId,
       username: '小白',
+      avatarImageId: null,
       role: 'MEMBER',
       joinedAt: timestamp,
       netCents: '-6000',
@@ -202,6 +207,41 @@ describe('formal settlement UI with isolated API callbacks', () => {
     expect(screen.getByText('待完成转账')).toBeOnTheScreen();
     expect(screen.getByLabelText('付款人：小白')).toBeOnTheScreen();
     expect(screen.getByLabelText('收款人：小安')).toBeOnTheScreen();
+  });
+  it('leads the preview with what the viewer receives', async () => {
+    await show();
+    expect(await screen.findByText('你将收到')).toBeOnTheScreen();
+    expect(screen.getByText('来自 小白')).toBeOnTheScreen();
+    expect(screen.getByLabelText('小白转给你 ¥60.00')).toBeOnTheScreen();
+  });
+  it('tells the payer how much to send and to whom', async () => {
+    get.mockResolvedValue({ data: { ...ledger, myMemberId: otherId } });
+    await show();
+    expect(await screen.findByText('你需要转出')).toBeOnTheScreen();
+    expect(screen.getByText('转给 小安')).toBeOnTheScreen();
+  });
+  it("sums several outgoing transfers and lists the viewer's rows first", async () => {
+    const thirdId = '00000000-0000-4000-8000-000000000009';
+    preview.mockResolvedValue({
+      data: {
+        ...plan,
+        transferCount: 3,
+        transferTotalCents: '9000',
+        members: [...plan.members, { ...plan.members[1]!, memberId: thirdId, username: '阿杰' }],
+        transfers: [
+          { sequence: 1, payerMemberId: thirdId, payeeMemberId: otherId, amountCents: '1000' },
+          { sequence: 2, payerMemberId: userId, payeeMemberId: otherId, amountCents: '3000' },
+          { sequence: 3, payerMemberId: userId, payeeMemberId: thirdId, amountCents: '5000' },
+        ],
+      },
+    });
+    await show();
+    expect(await screen.findByText('你需要转出')).toBeOnTheScreen();
+    expect(screen.getByText('¥80.00')).toBeOnTheScreen();
+    expect(screen.getByText('转给 小白、阿杰')).toBeOnTheScreen();
+    expect(screen.getAllByText('待你付款')).toHaveLength(2);
+    const rows = screen.getAllByLabelText(/转给/).map((row) => row.props.accessibilityLabel);
+    expect(rows).toEqual(['你转给小白 ¥30.00', '你转给阿杰 ¥50.00', '阿杰转给小白 ¥10.00']);
   });
   it('does not expose freezing to an ordinary member', async () => {
     get.mockResolvedValue({ data: { ...ledger, creatorUserId: otherId } });
@@ -515,12 +555,8 @@ describe('repayment and completion interactions (API replacements)', () => {
     await userEvent.press(screen.getByRole('button', { name: '查询结果' }));
     await screen.findByText('账本已结清');
     expect(screen.getByRole('button', { name: '归档账本' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: '历史账单' })).toBeEnabled();
-    await userEvent.press(screen.getByRole('button', { name: '历史账单' }));
-    expect(router.dismissTo).toHaveBeenCalledWith({
-      pathname: '/ledgers/[ledgerId]',
-      params: { ledgerId },
-    });
+    expect(screen.getByText('归档只会从你的列表移出，不影响其他成员。')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '复制完整方案' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: '登记已还' })).toBeNull();
     expect(settle).toHaveBeenCalledTimes(1);
   });

@@ -9,7 +9,10 @@ export const covers = {
 } as const;
 export type CoverKey = keyof typeof covers;
 export const statusLabels = { ACTIVE: '进行中', SETTLING: '结算中', SETTLED: '已结清' } as const;
-export const yuan = (cents: string) => `¥${formatYuan(BigInt(cents))}`;
+/** Display only: groups the integer part (¥2,491.33). Inputs keep plain formatYuan, which parses back. */
+export const yuanText = (cents: bigint) =>
+  `¥${formatYuan(cents).replace(/\d+(?=\.)/, (whole) => whole.replace(/\B(?=(\d{3})+$)/g, ','))}`;
+export const yuan = (cents: string) => yuanText(BigInt(cents));
 /** Remaining net from the viewer's side: positive is owed to them, negative is what they owe. */
 export const netLabel = (cents: string) =>
   BigInt(cents) > 0n ? '待收回' : BigInt(cents) < 0n ? '待支付' : '我的账目';

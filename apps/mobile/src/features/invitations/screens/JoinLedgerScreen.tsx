@@ -88,7 +88,7 @@ export default function JoinLedgerScreen() {
       setCode(parsedCode);
       void check(parsedCode);
     } catch {
-      setScanError('不是有效的同账邀请二维码，请重新扫描或改用手输邀请码。');
+      setScanError('不是有效的同账邀请二维码，请重新扫描，或关闭后手动输入邀请码。');
     }
   }
 

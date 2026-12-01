@@ -20,6 +20,7 @@ export function SettledSummary({
         <FigmaAsset asset={completionAssets.check} />
       </View>
       <Text style={s.title}>账本已结清</Text>
+      <Text style={s.cheer}>辛苦啦，这本账已经算得清清楚楚。</Text>
       <View style={{ gap: 2 }}>
         <Text style={s.caption}>本次账本总支出</Text>
         <Text style={s.amount}>{yuan(total)}</Text>
@@ -54,6 +55,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   title: { color: colors.text, fontSize: 24, fontWeight: '700', lineHeight: 35 },
+  cheer: { color: colors.success, fontSize: 15, lineHeight: 22 },
   caption: { color: colors.success, fontSize: 12, lineHeight: 17, letterSpacing: 0.5 },
   amount: { color: colors.text, fontSize: 31, lineHeight: 45, fontWeight: '700' },
   statText: { color: colors.text, fontSize: 12, lineHeight: 17, fontWeight: '700' },

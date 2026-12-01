@@ -9,6 +9,7 @@ import ExpenseDetailScreen from '../src/features/expenses/screens/ExpenseDetailS
 import BalancesScreen from '../src/features/balances/screens/BalancesScreen';
 import SettlementPreviewScreen from '../src/features/settlements/screens/SettlementPreviewScreen';
 import { ExpenseList } from '../src/features/expenses/components/ExpenseList';
+import { markRecentExpense, takeRecentExpense } from '../src/features/expenses/recent-expense';
 import { ReceiptImage, imageDataUri } from '../src/features/images/components/ReceiptImage';
 import { ledgersApi } from '../src/features/ledgers/api';
 import { expensesApi } from '../src/features/expenses/api';
@@ -16,6 +17,8 @@ import { imagesApi } from '../src/features/images/api';
 import { balancesApi } from '../src/features/balances/api';
 import { settlementsApi } from '../src/features/settlements/api';
 import { removeReceiptFile, selectReceipt } from '../src/features/images/receipt-files';
+import { isoDate } from '../src/features/expenses/components/RangeCalendar';
+import { periodFor } from '../src/features/balances/period';
 import { ApiError } from '../src/lib/api-error';
 import { createQueryClient } from '../src/lib/query-client';
 import { splitPreview } from '../src/features/expenses/presentation';
@@ -90,6 +93,7 @@ const ledger: EndpointOutput<'getLedger'>['data'] = {
       id: userId,
       userId,
       username: '小安',
+      avatarImageId: null,
       role: 'CREATOR',
       joinedAt: timestamp,
       netCents: '6000',
@@ -99,6 +103,7 @@ const ledger: EndpointOutput<'getLedger'>['data'] = {
       id: otherId,
       userId: otherId,
       username: '小白',
+      avatarImageId: null,
       role: 'MEMBER',
       joinedAt: timestamp,
       netCents: '-6000',
@@ -420,6 +425,16 @@ describe('expense flow with isolated API callbacks, not native/database proof', 
     expect(removeReceiptFile).toHaveBeenCalledWith('file:///cache/receipt.jpg');
     expect(upload).not.toHaveBeenCalled();
   });
+  it('flashes only the just-saved expense row, and only once', async () => {
+    const otherRow = { ...expense, id: otherId, title: '车费' };
+    list.mockResolvedValue({ data: [expense, otherRow], page: { nextCursor: null } });
+    markRecentExpense(expenseId);
+    await show(<ExpenseList ledger={ledger} userId={userId} />);
+    await screen.findByRole('button', { name: '查看消费 食堂午餐' });
+    // The row consumed the mark, so no other render (or the next visit) flashes again.
+    expect(takeRecentExpense(expenseId)).toBe(false);
+    expect(takeRecentExpense(otherId)).toBe(false);
+  });
   it('filters through server queries, paginates with its cursor and hides stale rows after refresh failure', async () => {
     list.mockResolvedValueOnce({ data: [expense], page: { nextCursor: 'real-cursor' } });
     // The ledger page passes a new refresh signal on pull-to-refresh.
@@ -448,23 +463,35 @@ describe('expense flow with isolated API callbacks, not native/database proof', 
     await screen.findByText('无权访问消费');
     expect(screen.queryByRole('button', { name: '查看消费 食堂午餐' })).toBeNull();
   });
-  it('keeps filter drafts local, rejects invalid dates and cancels without changing the active query', async () => {
+  it('picks a date range from presets or a calendar, keeps drafts local and cancels cleanly', async () => {
     await show(<ExpenseList ledger={ledger} userId={userId} />);
     await screen.findByRole('button', { name: '查看消费 食堂午餐' });
     await userEvent.press(screen.getByRole('button', { name: '筛选' }));
-    await userEvent.press(screen.getByRole('radio', { name: '选择日期范围' }));
+    await userEvent.press(screen.getByRole('radio', { name: '自定义' }));
     await userEvent.press(screen.getByRole('button', { name: '应用筛选' }));
-    expect(screen.getByText('请填写开始或结束日期')).toBeOnTheScreen();
-    await fireEvent.changeText(screen.getByLabelText('开始日期 YYYY-MM-DD'), '2026-11-01');
-    await fireEvent.changeText(screen.getByLabelText('结束日期 YYYY-MM-DD'), '2026-10-01');
+    expect(screen.getByText('请在日历中点选开始和结束日期')).toBeOnTheScreen();
+    const month = isoDate(new Date()).slice(0, 7);
+    // Second tap earlier than the first restarts the range from that day.
+    await userEvent.press(screen.getByRole('radio', { name: `${month}-10` }));
+    await userEvent.press(screen.getByRole('radio', { name: `${month}-03` }));
+    await userEvent.press(screen.getByRole('radio', { name: `${month}-08` }));
+    expect(screen.getByText(`${month}-03 至 ${month}-08`)).toBeOnTheScreen();
     await userEvent.press(screen.getByRole('radio', { name: '小白' }));
     expect(screen.getByRole('radio', { name: '小白', selected: true })).toBeOnTheScreen();
-    await userEvent.press(screen.getByRole('button', { name: '应用筛选' }));
-    expect(screen.getByText('请填写有效日期，开始日期不能晚于结束日期')).toBeOnTheScreen();
     expect(list).toHaveBeenCalledTimes(1);
     await userEvent.press(screen.getByRole('button', { name: '关闭面板' }));
-    expect(screen.getByRole('button', { name: '查看消费 食堂午餐' })).toBeOnTheScreen();
     expect(list).toHaveBeenCalledTimes(1);
+
+    await userEvent.press(screen.getByRole('button', { name: '筛选' }));
+    await userEvent.press(screen.getByRole('radio', { name: '上月' }));
+    await userEvent.press(screen.getByRole('button', { name: '应用筛选' }));
+    const lastMonth = periodFor('month', -1);
+    await waitFor(() =>
+      expect(list.mock.calls.at(-1)?.[0].query).toMatchObject({
+        from: lastMonth.from,
+        to: lastMonth.to,
+      }),
+    );
   });
   it('reads actual split details and authorized receipt bytes only on demand', async () => {
     detail.mockResolvedValueOnce({ data: { ...expense, receiptImageId: imageId } });
@@ -655,7 +682,7 @@ describe('expense flow with isolated API callbacks, not native/database proof', 
     // Cancel confirmation does not delete.
     await userEvent.press(screen.getByRole('button', { name: '删除消费' }));
     await screen.findByRole('header', { name: '确认删除消费？' });
-    await userEvent.press(screen.getByRole('button', { name: '取消' }));
+    await userEvent.press(screen.getByRole('button', { name: '关闭面板' }));
     await waitFor(() =>
       expect(screen.queryByRole('header', { name: '确认删除消费？' })).toBeNull(),
     );

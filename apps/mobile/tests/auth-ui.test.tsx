@@ -7,6 +7,8 @@ import AccountScreen from '../src/features/profile/screens/AccountScreen';
 import { ApiError } from '../src/lib/api-error';
 import { createQueryClient } from '../src/lib/query-client';
 import { ledgersApi } from '../src/features/ledgers/api';
+import { imagesApi } from '../src/features/images/api';
+import { removeReceiptFile, selectReceipt } from '../src/features/images/receipt-files';
 import { profileApi } from '../src/features/profile/api';
 
 const mockLogin = jest.fn<() => Promise<void>>();
@@ -28,6 +30,7 @@ const mockAuth = {
     username: '测试用户',
     email: 'test@example.test',
     notificationEnabled: false,
+    avatarImageId: null,
   },
 };
 jest.mock('../src/providers/AuthProvider', () => ({ useAuth: () => mockAuth }));
@@ -36,9 +39,17 @@ jest.mock('../src/features/profile/api', () => ({
   profileApi: {
     updateProfile: jest.fn(),
     updatePreferences: jest.fn(),
+    updateAvatar: jest.fn(),
     listNotifications: jest.fn(),
     markNotificationRead: jest.fn(),
   },
+}));
+jest.mock('../src/features/images/api', () => ({
+  imagesApi: { upload: jest.fn(), read: jest.fn(async () => new Promise(() => {})) },
+}));
+jest.mock('../src/features/images/receipt-files', () => ({
+  selectReceipt: jest.fn(),
+  removeReceiptFile: jest.fn(),
 }));
 jest.mock('expo-router', () => ({
   useIsFocused: () => true,
@@ -297,6 +308,35 @@ describe('real auth page interactions with isolated API callbacks', () => {
     );
     await waitFor(() => expect(spinner()).toBe(false));
   });
+  it('uploads an album photo as AVATAR, binds it with A36 and cleans the temporary file', async () => {
+    const imageId = '00000000-0000-4000-8000-0000000000f1';
+    jest.mocked(selectReceipt).mockResolvedValueOnce({ uri: 'file:///cache/a.jpg', byteSize: 900 });
+    jest.mocked(imagesApi.upload).mockResolvedValueOnce({
+      data: { imageId, mimeType: 'image/jpeg', byteSize: 900, width: 400, height: 400 },
+    });
+    jest.mocked(profileApi.updateAvatar).mockResolvedValueOnce({
+      data: { ...mockAuth.user, avatarImageId: imageId },
+    });
+    await render(
+      <QueryClientProvider client={createQueryClient()}>
+        <AccountScreen />
+      </QueryClientProvider>,
+    );
+    await userEvent.press(screen.getByRole('button', { name: '账户信息' }));
+    await userEvent.press(screen.getByRole('button', { name: '上传头像' }));
+    await waitFor(() => expect(mockSyncUser).toHaveBeenCalledWith({ avatarImageId: imageId }));
+    expect(selectReceipt).toHaveBeenCalledWith(false);
+    expect(imagesApi.upload).toHaveBeenCalledWith(
+      { kind: 'AVATAR' },
+      { uri: 'file:///cache/a.jpg', name: 'avatar.jpg', type: 'image/jpeg' },
+    );
+    expect(profileApi.updateAvatar).toHaveBeenCalledWith({
+      params: {},
+      query: {},
+      body: { imageId },
+    });
+    expect(removeReceiptFile).toHaveBeenCalledWith('file:///cache/a.jpg');
+  });
   it('edits username (2-30 chars), invalidates caches, keeps email read-only and explicit reverification', async () => {
     const client = createQueryClient();
     const invalidateSpy = jest.spyOn(client, 'invalidateQueries');
@@ -309,7 +349,9 @@ describe('real auth page interactions with isolated API callbacks', () => {
       </QueryClientProvider>,
     );
     await userEvent.press(screen.getByRole('button', { name: '账户信息' }));
-    expect(screen.getByText('邮箱暂不支持修改。')).toBeOnTheScreen();
+    // Email is shown read-only; there is no save button until the username changes.
+    expect(screen.getAllByText('test@example.test').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: '保存用户名' })).toBeNull();
     await fireEvent.changeText(screen.getByLabelText('用户名'), '一');
     await userEvent.press(screen.getByRole('button', { name: '保存用户名' }));
     expect(screen.getByText('用户名长度需为 2～30 个字符')).toBeOnTheScreen();
@@ -317,7 +359,7 @@ describe('real auth page interactions with isolated API callbacks', () => {
 
     await fireEvent.changeText(screen.getByLabelText('用户名'), '  新昵称  ');
     await userEvent.press(screen.getByRole('button', { name: '保存用户名' }));
-    await screen.findByText('用户名已更新，账本成员展示将同步刷新。');
+    await screen.findByText('用户名已更新');
     expect(profileApi.updateProfile).toHaveBeenCalledWith({
       params: {},
       query: {},
@@ -326,8 +368,8 @@ describe('real auth page interactions with isolated API callbacks', () => {
     expect(mockSyncUser).toHaveBeenCalledWith({ ...mockAuth.user, username: '新昵称' });
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['user', mockAuth.user.id] });
 
-    await userEvent.press(screen.getByRole('button', { name: '重新核验登录状态' }));
-    expect(mockAuth.restore).toHaveBeenCalledTimes(1);
+    // Re-verification lives in the app-wide session checks, not in this panel.
+    expect(screen.queryByRole('button', { name: '重新核验登录状态' })).toBeNull();
   });
   it('saves notification preference toggle and shows error without auto-retrying on failure', async () => {
     jest
@@ -383,7 +425,7 @@ describe('real auth page interactions with isolated API callbacks', () => {
     expect(screen.getByText('test@example.test')).toBeOnTheScreen();
     await userEvent.press(screen.getByRole('button', { name: '退出登录' }));
     expect(mockLogout).not.toHaveBeenCalled();
-    await userEvent.press(screen.getByRole('button', { name: '取消' }));
+    await userEvent.press(screen.getByRole('button', { name: '关闭面板' }));
     expect(mockLogout).not.toHaveBeenCalled();
     await userEvent.press(screen.getByRole('button', { name: '退出登录' }));
     await userEvent.press(screen.getByRole('button', { name: '确认退出' }));

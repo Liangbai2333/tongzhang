@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { EndpointOutput, NotificationItem } from '@tongzhang/contracts';
 import CreateExpenseScreen from '../src/features/expenses/screens/CreateExpenseScreen';
@@ -41,6 +41,10 @@ const userNames: Record<string, string> = {
 let mockUserId = creatorId;
 let mockKeyNumber = 0;
 
+// The settled-ledger recap reads A20; it is covered in ledgers-ui, so keep it offline here.
+jest.mock('../src/features/balances/api', () => ({
+  balancesApi: { getStatistics: jest.fn(async () => Promise.reject(new Error('offline'))) },
+}));
 jest.mock('../src/providers/AuthProvider', () => ({
   useAuth: () => ({
     user: {
@@ -156,6 +160,7 @@ function makeLedger(
         id: creatorId,
         userId: creatorId,
         username: '小安',
+        avatarImageId: null,
         role: 'CREATOR',
         joinedAt: timestamp,
         netCents: '6000',
@@ -165,6 +170,7 @@ function makeLedger(
         id: memberId,
         userId: memberId,
         username: '小白',
+        avatarImageId: null,
         role: 'MEMBER',
         joinedAt: timestamp,
         netCents: '-6000',
@@ -317,6 +323,21 @@ describe('B13 AI-first recording (A31 on ledger page -> prefilled ExpenseForm ->
     );
   });
 
+  it('swaps the parse button for a thinking indicator while AI works, and locks the input', async () => {
+    let fail!: (cause: unknown) => void;
+    jest
+      .mocked(expensesApi.parseExpenseDraft)
+      .mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)));
+    await entry();
+    await userEvent.type(screen.getByLabelText('消费描述'), '午餐 88 元');
+    await userEvent.press(screen.getByRole('button', { name: '识别并填写' }));
+    expect(await screen.findByRole('progressbar', { name: 'AI 正在识别' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: '识别并填写' })).toBeNull();
+    expect(screen.getByLabelText('消费描述')).not.toBeEnabled();
+    await act(async () => fail(new ApiError('AI_DRAFT_UPSTREAM_ERROR', 'upstream failed', 502)));
+    expect(screen.queryByRole('progressbar', { name: 'AI 正在识别' })).toBeNull();
+    expect(screen.getByRole('button', { name: '手动重试解析' })).toBeOnTheScreen();
+  });
   it('keeps the description on 502 and 503 without auto-retry, then falls back to an empty manual form', async () => {
     jest
       .mocked(expensesApi.parseExpenseDraft)
@@ -590,6 +611,7 @@ describe('B13 SettlementRecordScreen remind-confirm sheet (A32)', () => {
           id: creatorId,
           userId: creatorId,
           username: '小安',
+          avatarImageId: null,
           role: 'CREATOR',
           joinedAt: timestamp,
           netCents: '3000',
@@ -599,6 +621,7 @@ describe('B13 SettlementRecordScreen remind-confirm sheet (A32)', () => {
           id: memberId,
           userId: memberId,
           username: '小白',
+          avatarImageId: null,
           role: 'MEMBER',
           joinedAt: timestamp,
           netCents: '6000',
@@ -608,6 +631,7 @@ describe('B13 SettlementRecordScreen remind-confirm sheet (A32)', () => {
           id: chenId,
           userId: chenId,
           username: '小陈',
+          avatarImageId: null,
           role: 'MEMBER',
           joinedAt: timestamp,
           netCents: '-3000',
@@ -617,6 +641,7 @@ describe('B13 SettlementRecordScreen remind-confirm sheet (A32)', () => {
           id: dingId,
           userId: dingId,
           username: '小丁',
+          avatarImageId: null,
           role: 'MEMBER',
           joinedAt: timestamp,
           netCents: '-6000',

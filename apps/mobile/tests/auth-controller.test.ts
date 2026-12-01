@@ -6,6 +6,7 @@ const user = {
   username: '真实用户',
   email: 'real@example.test',
   notificationEnabled: false,
+  avatarImageId: null,
 };
 const input = {
   params: {},

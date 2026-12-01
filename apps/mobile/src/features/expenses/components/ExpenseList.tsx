@@ -5,19 +5,21 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { blocksContent } from '@/lib/use-online-query';
 import { expenseListQuerySchema, type EndpointInput } from '@tongzhang/contracts';
 import { Button } from '@/components/Button';
-import { Field } from '@/components/Field';
 import { Touch } from '@/components/Touch';
+import { FadeIn, Highlight } from '@/components/Transitions';
+import { takeRecentExpense } from '../recent-expense';
 import { Sheet } from '@/components/Sheet';
 import { EmptyState, InlineError, RequestState, requestErrorMessage } from '@/components/Feedback';
 import { ui } from '@/components/Screen';
 import { colors, radius, typeScale } from '@/theme/tokens';
-import { FigmaAsset } from '@/icons/FigmaAsset';
-import { expenseAssets } from '@/icons/expense-assets';
 import { yuan } from '@/features/ledgers/presentation';
 import { expensesApi } from '../api';
 import { expensesKeys } from '../query-keys';
 import { categories, type Ledger } from '../presentation';
 import { CategoryIcon } from './CategoryIcon';
+import { MemberAvatar } from './ExpenseUI';
+import { RangeCalendar } from './RangeCalendar';
+import { periodFor, type Period } from '@/features/balances/period';
 type Filter = Omit<EndpointInput<'listExpenses'>['query'], 'cursor' | 'limit'>;
 /** "今天" / "昨天" / "11月28日 周六", from the expense's local calendar date. */
 function dayLabel(date: string) {
@@ -47,7 +49,7 @@ export function ExpenseList({
   const [filter, setFilter] = useState<Filter>({});
   const [draft, setDraft] = useState<Filter>({});
   const [filterOpen, setFilterOpen] = useState(false);
-  const [range, setRange] = useState(false);
+  const [dateMode, setDateMode] = useState<DateMode>('all');
   const [error, setError] = useState<string | null>(null);
   const query = useInfiniteQuery({
     queryKey: [...expensesKeys.ledger(userId, ledger.id), 'list', filter],
@@ -107,7 +109,7 @@ export function ExpenseList({
           style={[s.filterChip, filtered && { backgroundColor: colors.primarySoft }]}
           onPress={() => {
             setDraft(filter);
-            setRange(Boolean(filter.from || filter.to));
+            setDateMode(modeOf(filter));
             setError(null);
             setFilterOpen(true);
           }}
@@ -135,36 +137,42 @@ export function ExpenseList({
               }
             />
           ) : (
-            days.map((day) => (
-              <View key={day.date} style={s.day}>
+            days.map((day, index) => (
+              <FadeIn key={day.date} index={index} style={s.day}>
                 <Text style={s.dayLabel}>{dayLabel(day.date)}</Text>
                 <View style={s.list}>
                   {day.rows.map((expense, i) => (
-                    <Touch
+                    <ExpenseRowHighlight
                       key={expense.id}
-                      accessibilityLabel={`查看消费 ${expense.title}`}
-                      style={[s.expense, i > 0 && s.border]}
-                      onPress={() =>
-                        router.push({
-                          pathname: '/ledgers/[ledgerId]/expenses/[expenseId]',
-                          params: { ledgerId: ledger.id, expenseId: expense.id },
-                        })
-                      }
+                      expenseId={expense.id}
+                      first={i === 0}
+                      last={i === day.rows.length - 1}
                     >
-                      <View style={ui.row}>
-                        <CategoryIcon category={expense.category} />
-                        <View style={ui.grow}>
-                          <Text style={ui.strong} numberOfLines={1}>
-                            {expense.title}
-                          </Text>
-                          <Text style={ui.caption}>{expense.payerName} 付款</Text>
+                      <Touch
+                        accessibilityLabel={`查看消费 ${expense.title}`}
+                        style={[s.expense, i > 0 && s.border]}
+                        onPress={() =>
+                          router.push({
+                            pathname: '/ledgers/[ledgerId]/expenses/[expenseId]',
+                            params: { ledgerId: ledger.id, expenseId: expense.id },
+                          })
+                        }
+                      >
+                        <View style={ui.row}>
+                          <CategoryIcon category={expense.category} />
+                          <View style={ui.grow}>
+                            <Text style={ui.strong} numberOfLines={1}>
+                              {expense.title}
+                            </Text>
+                            <Text style={ui.caption}>{expense.payerName} 付款</Text>
+                          </View>
+                          <Text style={s.amount}>{yuan(expense.amountCents)}</Text>
                         </View>
-                        <Text style={s.amount}>{yuan(expense.amountCents)}</Text>
-                      </View>
-                    </Touch>
+                      </Touch>
+                    </ExpenseRowHighlight>
                   ))}
                 </View>
-              </View>
+              </FadeIn>
             ))
           )}
           {query.isFetchNextPageError && <InlineError message={requestErrorMessage(query.error)} />}
@@ -185,112 +193,122 @@ export function ExpenseList({
         title="筛选消费"
         variant="members"
         onClose={() => setFilterOpen(false)}
+        headerAction={
+          <Touch
+            accessibilityLabel="清除筛选"
+            hitSlop={8}
+            onPress={() => {
+              setFilter({});
+              setFilterOpen(false);
+            }}
+          >
+            <Text style={s.reset}>重置</Text>
+          </Touch>
+        }
       >
-        <Text style={ui.caption}>日期</Text>
-        <Touch
-          accessibilityRole="radio"
-          accessibilityLabel="全部日期"
-          accessibilityState={{ selected: !range }}
-          style={[s.dateChoice, !range && { backgroundColor: colors.primarySoft }]}
-          onPress={() => {
-            setRange(false);
-            setDraft({ ...draft, from: undefined, to: undefined });
-          }}
-        >
-          <View style={ui.between}>
-            <Text style={ui.body}>全部日期</Text>
-            {!range && <FigmaAsset asset={expenseAssets.done} />}
-          </View>
-        </Touch>
-        <Touch
-          accessibilityRole="radio"
-          accessibilityLabel="选择日期范围"
-          accessibilityState={{ selected: range }}
-          style={[s.dateChoice, range && { backgroundColor: colors.primarySoft }]}
-          onPress={() => setRange(true)}
-        >
-          <View style={ui.between}>
-            <Text style={ui.body}>选择日期范围</Text>
-            <Text style={ui.caption}>起始日期 — 结束日期</Text>
-          </View>
-        </Touch>
-        {range && (
-          <View style={{ gap: 10 }}>
-            <Field
-              label="开始日期 YYYY-MM-DD"
-              value={draft.from ?? ''}
-              maxLength={10}
-              onChangeText={(value) => setDraft({ ...draft, from: value || undefined })}
-            />
-            <Field
-              label="结束日期 YYYY-MM-DD"
-              value={draft.to ?? ''}
-              maxLength={10}
-              onChangeText={(value) => setDraft({ ...draft, to: value || undefined })}
-            />
-          </View>
-        )}
-        <Text style={ui.strong}>付款人</Text>
+        <Text style={s.section}>日期</Text>
         <View style={s.options}>
-          {[{ id: '', username: '全部付款人' }, ...ledger.members].map((m) => (
-            <Touch
-              key={m.id}
-              accessibilityRole="radio"
-              accessibilityLabel={m.username}
-              accessibilityState={{ selected: (draft.payerMemberId ?? '') === m.id }}
-              style={[
-                s.payerPill,
-                (draft.payerMemberId ?? '') === m.id && { backgroundColor: colors.primarySoft },
-              ]}
-              onPress={() => setDraft({ ...draft, payerMemberId: m.id || undefined })}
-            >
-              <Text style={s.pillText}>{m.id ? m.username : '全部'}</Text>
-            </Touch>
-          ))}
+          {datePresets.map((preset) => {
+            const selected = dateMode === preset.mode;
+            return (
+              <Touch
+                key={preset.mode}
+                accessibilityRole="radio"
+                accessibilityLabel={preset.mode === 'all' ? '全部日期' : preset.label}
+                accessibilityState={{ selected }}
+                style={[s.chip, s.dateChip, selected && s.chipOn]}
+                onPress={() => {
+                  setDateMode(preset.mode);
+                  setError(null);
+                  if (preset.mode === 'custom')
+                    setDraft({ ...draft, from: undefined, to: undefined });
+                  else {
+                    const period = preset.period();
+                    setDraft({ ...draft, from: period?.from, to: period?.to });
+                  }
+                }}
+              >
+                <Text style={[s.chipText, selected && s.chipTextOn]}>{preset.label}</Text>
+              </Touch>
+            );
+          })}
         </View>
-        <Text style={ui.strong}>消费类别</Text>
+        {dateMode === 'custom' && (
+          <RangeCalendar
+            from={draft.from}
+            to={draft.to}
+            onChange={(next) => {
+              setError(null);
+              setDraft({ ...draft, ...next });
+            }}
+          />
+        )}
+        <Text style={s.section}>付款人</Text>
         <View style={s.options}>
-          {[{ value: '', label: '全部类别' }, ...categories].map((c) => (
-            <Touch
-              key={c.value}
-              accessibilityRole="radio"
-              accessibilityLabel={c.label}
-              accessibilityState={{ selected: (draft.category ?? '') === c.value }}
-              style={[
-                s.pill,
-                (draft.category ?? '') === c.value && { backgroundColor: colors.primarySoft },
-              ]}
-              onPress={() =>
-                setDraft({ ...draft, category: (c.value || undefined) as Filter['category'] })
-              }
-            >
-              <Text style={s.pillText}>{c.value ? c.label : '全部'}</Text>
-            </Touch>
-          ))}
+          {[{ id: '', username: '全部付款人', avatarImageId: null }, ...ledger.members].map(
+            (m, index) => {
+              const selected = (draft.payerMemberId ?? '') === m.id;
+              return (
+                <Touch
+                  key={m.id}
+                  accessibilityRole="radio"
+                  accessibilityLabel={m.username}
+                  accessibilityState={{ selected }}
+                  style={[s.chip, m.id && s.personChip, selected && s.chipOn]}
+                  onPress={() => setDraft({ ...draft, payerMemberId: m.id || undefined })}
+                >
+                  {m.id ? (
+                    <MemberAvatar
+                      name={m.username}
+                      index={index - 1}
+                      size={24}
+                      imageId={m.avatarImageId}
+                    />
+                  ) : null}
+                  <Text style={[s.chipText, selected && s.chipTextOn]}>
+                    {m.id ? m.username : '全部'}
+                  </Text>
+                </Touch>
+              );
+            },
+          )}
+        </View>
+        <Text style={s.section}>消费类别</Text>
+        <View style={s.options}>
+          {[{ value: '', label: '全部类别' }, ...categories].map((c) => {
+            const selected = (draft.category ?? '') === c.value;
+            return (
+              <Touch
+                key={c.value}
+                accessibilityRole="radio"
+                accessibilityLabel={c.label}
+                accessibilityState={{ selected }}
+                style={[s.chip, selected && s.chipOn]}
+                onPress={() =>
+                  setDraft({ ...draft, category: (c.value || undefined) as Filter['category'] })
+                }
+              >
+                <Text style={[s.chipText, selected && s.chipTextOn]}>
+                  {c.value ? c.label : '全部'}
+                </Text>
+              </Touch>
+            );
+          })}
         </View>
         <InlineError message={error} />
         <Button
           compact
           title="应用筛选"
           onPress={() => {
-            if (range && !draft.from && !draft.to) {
-              setError('请填写开始或结束日期');
+            if (dateMode === 'custom' && (!draft.from || !draft.to)) {
+              setError('请在日历中点选开始和结束日期');
               return;
             }
             if (!expenseListQuerySchema.safeParse(draft).success) {
-              setError('请填写有效日期，开始日期不能晚于结束日期');
+              setError('日期无效，请重新选择');
               return;
             }
             setFilter(draft);
-            setFilterOpen(false);
-          }}
-        />
-        <Button
-          compact
-          title="清除筛选"
-          variant="quiet"
-          onPress={() => {
-            setFilter({});
             setFilterOpen(false);
           }}
         />
@@ -298,6 +316,24 @@ export function ExpenseList({
     </View>
   );
 }
+type DateMode = 'all' | 'week' | 'month' | 'lastMonth' | 'custom';
+const datePresets: { mode: DateMode; label: string; period: () => Period | null }[] = [
+  { mode: 'all', label: '全部', period: () => null },
+  { mode: 'week', label: '本周', period: () => periodFor('week', 0) },
+  { mode: 'month', label: '本月', period: () => periodFor('month', 0) },
+  { mode: 'lastMonth', label: '上月', period: () => periodFor('month', -1) },
+  { mode: 'custom', label: '自定义', period: () => null },
+];
+/** Which chip matches an applied filter; any other range reopens as custom. */
+function modeOf(filter: { from?: string; to?: string }): DateMode {
+  if (!filter.from && !filter.to) return 'all';
+  const hit = datePresets.find((p) => {
+    const period = p.period();
+    return period && period.from === filter.from && period.to === filter.to;
+  });
+  return hit?.mode ?? 'custom';
+}
+
 const s = StyleSheet.create({
   filterChip: {
     minHeight: 32,
@@ -308,6 +344,9 @@ const s = StyleSheet.create({
   },
   filterText: { ...typeScale.body, color: colors.text },
   day: { gap: 10 },
+  highlight: { marginHorizontal: -16, paddingHorizontal: 16 },
+  highlightFirst: { borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
+  highlightLast: { borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },
   dayLabel: { ...typeScale.caption, color: colors.muted, paddingHorizontal: 4 },
   list: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingHorizontal: 16 },
   expense: { minHeight: 68, paddingVertical: 16, justifyContent: 'center' },
@@ -319,6 +358,24 @@ const s = StyleSheet.create({
   },
   border: { borderTopWidth: 1, borderColor: colors.border },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  section: { ...typeScale.caption, color: colors.muted, marginTop: 6 },
+  reset: { ...typeScale.body, color: colors.muted },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 36,
+    paddingHorizontal: 16,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  personChip: { paddingLeft: 6 },
+  dateChip: { paddingHorizontal: 13 },
+  chipOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  chipText: { ...typeScale.body, color: colors.text },
+  chipTextOn: { fontWeight: '600' },
   dateChoice: { minHeight: 52, borderRadius: 16, paddingHorizontal: 16, justifyContent: 'center' },
   payerPill: {
     flex: 1,
@@ -337,3 +394,29 @@ const s = StyleSheet.create({
   },
   pillText: { fontSize: 15, lineHeight: 22, color: colors.text, textAlign: 'center' },
 });
+
+/** Flashes the row of the expense that was just saved, once. */
+function ExpenseRowHighlight({
+  expenseId,
+  first,
+  last,
+  children,
+}: {
+  expenseId: string;
+  first: boolean;
+  last: boolean;
+  children: React.ReactNode;
+}) {
+  const [fresh, setFresh] = useState(false);
+  useEffect(() => {
+    if (takeRecentExpense(expenseId)) setFresh(true);
+  }, [expenseId]);
+  return (
+    <Highlight
+      active={fresh}
+      style={[s.highlight, first && s.highlightFirst, last && s.highlightLast]}
+    >
+      {children}
+    </Highlight>
+  );
+}

@@ -21,12 +21,14 @@ const userA: UserSelf = {
   username: '小安',
   email: 'an@example.test',
   notificationEnabled: true,
+  avatarImageId: null,
 };
 const userB: UserSelf = {
   id: '00000000-0000-4000-8000-0000000000b2',
   username: '小白',
   email: 'bai@example.test',
   notificationEnabled: true,
+  avatarImageId: null,
 };
 const ledgerId = '00000000-0000-4000-8000-0000000000c1';
 const ledgerId2 = '00000000-0000-4000-8000-0000000000c2';
@@ -46,6 +48,10 @@ const mockRestore = jest.fn<() => Promise<{ data: UserSelf }>>();
 const mockLogin = jest.fn<() => Promise<void>>();
 const mockLogout = jest.fn<() => Promise<{ serverRevoked: boolean; localCleared: boolean }>>();
 
+// The settled-ledger recap reads A20; it is covered in ledgers-ui, so keep it offline here.
+jest.mock('../src/features/balances/api', () => ({
+  balancesApi: { getStatistics: jest.fn(async () => Promise.reject(new Error('offline'))) },
+}));
 jest.mock('../src/features/auth/api', () => ({
   authApi: {
     restore: () => mockRestore(),
@@ -172,6 +178,7 @@ function makeSettlingLedger(): EndpointOutput<'getLedger'>['data'] {
         id: userA.id,
         userId: userA.id,
         username: '小安',
+        avatarImageId: null,
         role: 'CREATOR',
         joinedAt: timestamp,
         netCents: '6000',
@@ -181,6 +188,7 @@ function makeSettlingLedger(): EndpointOutput<'getLedger'>['data'] {
         id: userB.id,
         userId: userB.id,
         username: '小白',
+        avatarImageId: null,
         role: 'MEMBER',
         joinedAt: timestamp,
         netCents: '-6000',
