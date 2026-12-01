@@ -30,6 +30,7 @@ export const memberSchema = z.object({
   id: uuidSchema,
   userId: uuidSchema,
   username: z.string(),
+  avatarImageId: uuidSchema.nullable(),
   role: z.enum(['CREATOR', 'MEMBER']),
   joinedAt: instantSchema,
   netCents: moneySchema,

@@ -13,6 +13,20 @@ export async function lockUser(tx: Transaction, id: string) {
   return user ?? null;
 }
 
+export async function updateAvatar(
+  tx: Transaction,
+  id: string,
+  avatarImageId: string | null,
+  updatedAt: Date,
+) {
+  const [user] = await tx
+    .update(users)
+    .set({ avatarImageId, updatedAt })
+    .where(eq(users.id, id))
+    .returning();
+  return user ?? null;
+}
+
 export async function updateUsername(
   tx: Transaction,
   id: string,

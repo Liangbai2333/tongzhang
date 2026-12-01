@@ -7,6 +7,7 @@ export function toUserSelf(user: typeof users.$inferSelect): UserSelf {
     username: user.username,
     email: user.email,
     notificationEnabled: user.notificationEnabled,
+    avatarImageId: user.avatarImageId,
   };
 }
 

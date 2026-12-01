@@ -551,6 +551,22 @@ export const endpoints = {
     }),
     response: envelope(b.mySummarySchema),
   },
+  updateAvatar: {
+    id: 'A36',
+    module: 'profile',
+    method: 'PUT',
+    path: '/api/v1/me/avatar',
+    authenticated: true,
+    idempotent: false,
+    transport: 'json',
+    statusCode: 200,
+    input: z.object({
+      params: z.object({}),
+      query: z.object({}),
+      body: pr.updateAvatarBodySchema,
+    }),
+    response: envelope(a.userSelfSchema),
+  },
 } as const;
 export type Operation = keyof typeof endpoints;
 export type EndpointInput<K extends Operation> = z.input<(typeof endpoints)[K]['input']>;

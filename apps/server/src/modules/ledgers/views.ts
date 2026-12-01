@@ -122,6 +122,7 @@ export async function loadMembers(
       id: ledgerMembers.id,
       userId: ledgerMembers.userId,
       username: users.username,
+      avatarImageId: users.avatarImageId,
       joinedAt: ledgerMembers.joinedAt,
     })
     .from(ledgerMembers)
@@ -134,6 +135,7 @@ export async function loadMembers(
       id: row.id,
       userId: row.userId,
       username: row.username,
+      avatarImageId: row.avatarImageId,
       role: row.userId === creatorUserId ? ('CREATOR' as const) : ('MEMBER' as const),
       joinedAt: row.joinedAt.toISOString(),
       netCents: balance.netCents.toString(),

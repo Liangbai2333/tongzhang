@@ -31,6 +31,7 @@ export const users = pgTable(
     email: varchar('email', { length: 254 }).notNull(),
     passwordHash: text('password_hash').notNull(),
     notificationEnabled: boolean('notification_enabled').notNull().default(true),
+    avatarImageId: uuid('avatar_image_id'),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   },
@@ -43,6 +44,13 @@ export const users = pgTable(
       sql`email = lower(btrim(email)) AND char_length(email) BETWEEN 3 AND 254`,
     ),
     check('ck_users_password_hash', sql`password_hash LIKE '$argon2id$%'`),
+    foreignKey({
+      name: 'fk_users_avatar',
+      columns: [t.avatarImageId],
+      foreignColumns: [imageAssets.id],
+    })
+      .onDelete('restrict')
+      .onUpdate('restrict'),
   ],
 );
 
@@ -266,7 +274,7 @@ export const imageAssets = pgTable(
   (t): PgTableExtraConfigValue[] => [
     primaryKey({ name: 'pk_image_assets', columns: [t.id] }),
     unique('uq_image_assets_ledger_id_id').on(t.ledgerId, t.id),
-    check('ck_image_assets_kind', sql`kind IN ('COVER','RECEIPT')`),
+    check('ck_image_assets_kind', sql`kind IN ('COVER','RECEIPT','AVATAR')`),
     check('ck_image_assets_mime', sql`mime_type IN ('image/jpeg','image/png')`),
     check(
       'ck_image_assets_bytes',

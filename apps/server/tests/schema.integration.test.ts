@@ -12,7 +12,7 @@ beforeAll(async () => {
   });
 });
 afterAll(async () => db.close());
-it('migrates all 15 tables and 122 columns and can migrate a second time', async () => {
+it('migrates all 15 tables and 123 columns and can migrate a second time', async () => {
   await migrate(db.orm, {
     migrationsFolder: fileURLToPath(new URL('../drizzle', import.meta.url)),
   });
@@ -23,7 +23,7 @@ it('migrates all 15 tables and 122 columns and can migrate a second time', async
     "select count(*)::int as count from information_schema.columns where table_schema='public'",
   );
   expect(tables.rows[0].count).toBe(15);
-  expect(columns.rows[0].count).toBe(122);
+  expect(columns.rows[0].count).toBe(123);
 });
 it('enforces constraints and clears balances without changing expense totals', async () => {
   const client = await db.pool.connect();

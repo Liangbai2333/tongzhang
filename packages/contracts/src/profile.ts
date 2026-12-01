@@ -5,6 +5,8 @@ import { pageQueryShape } from './http.js';
 import { MAX_REMINDER_NOTE_LENGTH } from './limits.js';
 
 export const updateProfileBodySchema = z.strictObject({ username: usernameSchema });
+/** Bind an uploaded AVATAR image as the profile photo, or clear it with null. */
+export const updateAvatarBodySchema = z.strictObject({ imageId: uuidSchema.nullable() });
 export const updatePreferencesBodySchema = z.strictObject({ notificationEnabled: z.boolean() });
 
 /** Beta only delivers in-app settlement reminders; every item points at one pending transfer. */

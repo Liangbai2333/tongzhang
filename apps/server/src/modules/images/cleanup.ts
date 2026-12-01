@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, isNull, notExists, sql } from 'drizzle-orm';
-import { expenseImages, imageAssets, ledgers } from '../../db/schema/index.js';
+import { expenseImages, imageAssets, ledgers, users } from '../../db/schema/index.js';
 import { withTransaction, type Orm } from '../../db/transaction.js';
 
 export const IMAGE_CLEANUP_BATCH_SIZE = 100;
@@ -12,6 +12,9 @@ export async function cleanupTemporaryImages(db: Orm): Promise<number> {
       sql`${imageAssets.createdAt} < now() - interval '24 hours'`,
       notExists(
         tx.select({ id: ledgers.id }).from(ledgers).where(eq(ledgers.coverImageId, imageAssets.id)),
+      ),
+      notExists(
+        tx.select({ id: users.id }).from(users).where(eq(users.avatarImageId, imageAssets.id)),
       ),
       notExists(
         tx

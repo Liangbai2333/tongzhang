@@ -29,6 +29,8 @@ export const userSelfSchema = z.object({
   username: usernameSchema,
   email: z.email(),
   notificationEnabled: z.boolean(),
+  /** Profile photo; readable by the owner and anyone sharing a ledger with them. */
+  avatarImageId: uuidSchema.nullable(),
 });
 export const refreshTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 export const refreshBodySchema = z.strictObject({ refreshToken: refreshTokenSchema });

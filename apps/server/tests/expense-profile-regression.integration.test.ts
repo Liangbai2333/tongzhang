@@ -570,6 +570,7 @@ describe('B15 Day 2 isolated-DB regressions for A16/A17 and A28/A29 (issue 109)'
       username: '行锁并发名',
       email: account.user.email,
       notificationEnabled: false,
+      avatarImageId: null,
     });
     const [row] = await fixture.db.orm.select().from(users).where(eq(users.id, account.user.id));
     expect(row).toMatchObject({ username: '行锁并发名', notificationEnabled: false });

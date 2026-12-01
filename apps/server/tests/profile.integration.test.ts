@@ -86,6 +86,7 @@ describe('profile A28/A29 persistence, audit and QR invitation compatibility (is
       username: '小安',
       email: alice.user.email,
       notificationEnabled: true,
+      avatarImageId: null,
     });
 
     const thirtyChars = '许'.repeat(30);

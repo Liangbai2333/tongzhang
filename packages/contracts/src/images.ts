@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { uuidSchema } from './scalars.js';
 import { MAX_IMAGE_BYTES } from './limits.js';
 export const imageMetadataSchema = z.strictObject({
-  kind: z.enum(['COVER', 'RECEIPT']),
+  kind: z.enum(['COVER', 'RECEIPT', 'AVATAR']),
   ledgerId: uuidSchema.optional(),
 });
 export const uploadedImageSchema = z.object({

@@ -72,6 +72,7 @@ describe('profile and invitation QR contract guards without PostgreSQL', () => {
       email: 'an@example.test',
       passwordHash: '$argon2id$v=19$m=19456,t=2,p=1$secret$hash',
       notificationEnabled: false,
+      avatarImageId: null,
       createdAt: now,
       updatedAt: now,
     });

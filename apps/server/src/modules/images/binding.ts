@@ -67,6 +67,23 @@ export const receiptBinder: ReceiptBinder = {
   },
 };
 
+/** A profile photo stays unbound to any ledger; the users row is what keeps it alive. */
+export async function checkAvatar(tx: Transaction, input: { imageId: string; userId: string }) {
+  const [image] = await tx
+    .select({
+      kind: imageAssets.kind,
+      uploadedByUserId: imageAssets.uploadedByUserId,
+      ledgerId: imageAssets.ledgerId,
+    })
+    .from(imageAssets)
+    .where(eq(imageAssets.id, input.imageId))
+    .for('update');
+  if (!image || image.uploadedByUserId !== input.userId)
+    throw new AppError('FORBIDDEN', '你没有权限使用此图片', 403);
+  if (image.kind !== 'AVATAR' || image.ledgerId !== null)
+    throw new AppError('IMAGE_INVALID', '请上传头像图片后再设置', 400);
+}
+
 /** New ledger row already exists in this tx; never commit its temporary preset cover. */
 export async function bindCover(
   tx: Transaction,

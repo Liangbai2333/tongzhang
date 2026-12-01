@@ -12,15 +12,18 @@ import {
   lockNotification,
   lockUser,
   markNotificationReadAt,
+  updateAvatar,
   updateNotificationPreference,
   updateUsername,
 } from './repository.js';
+import { checkAvatar } from '../images/index.js';
 import { toNotificationItem, toNotificationReadResult, toUserSelf } from './mapper.js';
 
 export interface ProfileService {
   getMe: Handler<'getMe'>;
   updateProfile: Handler<'updateProfile'>;
   updatePreferences: Handler<'updatePreferences'>;
+  updateAvatar: Handler<'updateAvatar'>;
   listNotifications: Handler<'listNotifications'>;
   markNotificationRead: Handler<'markNotificationRead'>;
 }
@@ -108,6 +111,26 @@ export function createProfileService(db: Orm): ProfileService {
           targetId: current.id,
           requestId,
           details: { previousUsername: current.username, username: next.username },
+        });
+        return next;
+      });
+      return { data: toUserSelf(updated) };
+    },
+    updateAvatar: async ({ body }, { principal, requestId }) => {
+      const updated = await withTransaction(db, async (tx) => {
+        const current = await lockUser(tx, principal.userId);
+        if (!current) throw new AppError('UNAUTHENTICATED', '登录已失效，请重新登录', 401);
+        if (current.avatarImageId === body.imageId) return current;
+        if (body.imageId) await checkAvatar(tx, { imageId: body.imageId, userId: current.id });
+        // The previous photo is no longer referenced, so image cleanup removes it later.
+        const next = (await updateAvatar(tx, current.id, body.imageId, new Date()))!;
+        await appendAudit(tx, {
+          actorUserId: current.id,
+          action: 'AVATAR_UPDATED',
+          targetType: 'USER',
+          targetId: current.id,
+          requestId,
+          details: { previousImageId: current.avatarImageId, imageId: body.imageId },
         });
         return next;
       });
