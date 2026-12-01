@@ -3,7 +3,11 @@ import { endpoints } from '@tongzhang/contracts';
 import { createAuthSession } from './auth-session';
 import { requestJson } from './http';
 const KEY = 'tongzhang.session.refresh-token';
-export const sessionToken = createAuthSession({
+// Kept on globalThis so a dev Fast Refresh that re-runs this module (e.g. after the shared
+// contracts package rebuilds) reuses the live session instead of forking a second, empty one
+// that business requests would read while login still writes to the original.
+const holder = globalThis as { __tongzhangSessionToken?: ReturnType<typeof createAuthSession> };
+export const sessionToken = (holder.__tongzhangSessionToken ??= createAuthSession({
   read: () => SecureStore.getItemAsync(KEY),
   save: (token) =>
     SecureStore.setItemAsync(KEY, token, {
@@ -17,4 +21,4 @@ export const sessionToken = createAuthSession({
         body: { refreshToken },
       })
     ).data,
-});
+}));
