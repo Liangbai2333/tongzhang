@@ -65,7 +65,7 @@ function resolveMemberByName(names: ReadonlyMap<string, string>, rawName: unknow
   if (!target) return null;
   const matches: string[] = [];
   for (const [memberId, username] of names) {
-    if (username.trim() === target) matches.push(memberId);
+    if (username === target) matches.push(memberId);
   }
   return matches.length === 1 ? matches[0]! : null;
 }
@@ -88,7 +88,6 @@ function normalizeStringField(
   warningText: string,
   warnings: string[],
 ): string | null {
-  if (raw === undefined || raw === null) return null;
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;

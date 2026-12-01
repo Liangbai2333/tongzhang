@@ -89,7 +89,6 @@ export function createAuthService(db: Orm, tokens: AccessTokens): AuthService {
       return { data: result };
     },
     logout: async (_input, { principal }) => {
-      if (!principal) throw new AppError('UNAUTHENTICATED', '请先登录', 401);
       await withTransaction(db, (tx) => revokeSession(tx, principal.sessionId, principal.userId));
       return { data: { revoked: true } };
     },

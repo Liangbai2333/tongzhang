@@ -22,7 +22,9 @@ const userId = '00000000-0000-4000-8000-000000000001';
 const ledgerId = '00000000-0000-4000-8000-000000000002';
 const mockParams: { ledgerId: string; view?: 'archived' | 'current' } = { ledgerId };
 let mockKeyNumber = 0;
-jest.mock('../src/providers/AuthProvider', () => ({ useAuth: () => ({ user: { id: userId } }) }));
+jest.mock('../src/providers/AuthProvider', () => ({
+  useAuth: () => ({ user: { id: userId, username: '小安' } }),
+}));
 jest.mock('../src/features/ledgers/api', () => ({
   ledgersApi: {
     createLedger: jest.fn(),

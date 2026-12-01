@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { blocksContent } from '@/lib/use-online-query';
-import { expenseListQuerySchema, type EndpointInput } from '@tongzhang/contracts';
+import { expenseListQuerySchema, type Category, type EndpointInput } from '@tongzhang/contracts';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { Touch } from '@/components/Touch';
@@ -16,9 +16,15 @@ import { expenseAssets } from '@/icons/expense-assets';
 import { yuan } from '@/features/ledgers/presentation';
 import { expensesApi } from '../api';
 import { expensesKeys } from '../query-keys';
-import { categories, type Ledger } from '../presentation';
+import { categories, categoryLabel, type Ledger } from '../presentation';
 type Filter = Omit<EndpointInput<'listExpenses'>['query'], 'cursor' | 'limit'>;
-export function CategoryIcon({ category, detail = false }: { category: string; detail?: boolean }) {
+export function CategoryIcon({
+  category,
+  detail = false,
+}: {
+  category: Category;
+  detail?: boolean;
+}) {
   const asset =
     category === 'DINING'
       ? detail
@@ -34,9 +40,7 @@ export function CategoryIcon({ category, detail = false }: { category: string; d
       {asset ? (
         <FigmaAsset asset={asset} />
       ) : (
-        <Text style={ui.caption}>
-          {categories.find((c) => c.value === category)?.label ?? '消费'}
-        </Text>
+        <Text style={ui.caption}>{categoryLabel(category)}</Text>
       )}
     </View>
   );

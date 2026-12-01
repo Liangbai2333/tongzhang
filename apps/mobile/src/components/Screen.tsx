@@ -7,7 +7,6 @@ import {
   StyleSheet,
   Text,
   View,
-  type RefreshControlProps,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -82,7 +81,7 @@ export function Screen({
           contentContainerStyle={[styles.content, contentStyle]}
           refreshControl={
             onRefresh ? (
-              <FocusedRefreshControl
+              <RefreshControl
                 refreshing={pull.visible}
                 onRefresh={() => {
                   pull.start();
@@ -103,18 +102,9 @@ export function Screen({
   );
 }
 /**
- * A spinner whose refresh ends while its page is off screen can stay stuck on iOS, so the
- * control only reports refreshing while its page is focused. ScrollView renders this element
- * itself (wrapping its content on Android), so every prop is forwarded.
- */
-function FocusedRefreshControl({ refreshing, ...props }: RefreshControlProps) {
-  const focused = useIsFocused();
-  return <RefreshControl {...props} refreshing={Boolean(refreshing) && focused} />;
-}
-/**
  * Pages refetch whenever they gain focus. Only a refresh the user pulled for on a focused page
  * shows the spinner; focus/tab refetches update quietly, and leaving focus clears any pull state
- * so off-screen completions never leave a stuck spinner.
+ * so off-screen completions never leave a stuck spinner (which can stay stuck on iOS).
  */
 function usePullIndicator(refreshing: boolean, enabled: boolean) {
   const focused = useIsFocused();
@@ -140,9 +130,9 @@ function usePullIndicator(refreshing: boolean, enabled: boolean) {
     wasRefreshing.current = refreshing;
   }, [enabled, focused, refreshing]);
   return {
-    visible: pulled && refreshing && focused && enabled,
+    visible: pulled && refreshing && focused,
     start: () => {
-      if (!focused || !enabled) return;
+      if (!focused) return;
       clearTimer();
       setPulled(true);
       // A pull that starts no fetch must not leave a pending spinner for the next focus refetch.

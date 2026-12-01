@@ -95,12 +95,12 @@ export default function LedgerListScreen() {
       <View style={styles.welcome}>
         <View style={ui.grow}>
           <Text style={styles.greeting}>
-            {greeting}，{user!.username ?? '朋友'}
+            {greeting}，{user!.username}
           </Text>
           <Text style={ui.muted}>看看还有哪些账要处理。</Text>
         </View>
         <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{Array.from(user!.username ?? '同').at(-1)}</Text>
+          <Text style={styles.avatarText}>{Array.from(user!.username).at(-1)}</Text>
         </View>
       </View>
       <View style={ui.between}>

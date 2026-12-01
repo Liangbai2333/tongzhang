@@ -94,7 +94,7 @@ export default function AccountScreen() {
     const trimmed = usernameDraft.trim();
     const codePoints = Array.from(trimmed).length;
     const parsed = updateProfileBodySchema.safeParse({ username: trimmed });
-    if (!parsed.success || codePoints < 2 || codePoints > 30 || trimmed.includes('\0')) {
+    if (!parsed.success || codePoints < 2 || trimmed.includes('\0')) {
       setProfileError('用户名长度需为 2～30 个字符');
       return;
     }
@@ -106,7 +106,7 @@ export default function AccountScreen() {
         query: {},
         body: parsed.data,
       });
-      syncUser?.(result.data);
+      syncUser(result.data);
       setUsernameDraft(result.data.username);
       setProfileSaved(true);
       void client.invalidateQueries({ queryKey: ['user', user.id] });
@@ -129,7 +129,7 @@ export default function AccountScreen() {
         query: {},
         body: { notificationEnabled: next },
       });
-      syncUser?.({ notificationEnabled: result.data.notificationEnabled });
+      syncUser({ notificationEnabled: result.data.notificationEnabled });
       void client.invalidateQueries({ queryKey: ['user', user.id] });
     } catch (cause) {
       setPrefError(requestErrorMessage(cause));

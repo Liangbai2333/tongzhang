@@ -87,13 +87,11 @@ export async function deliverSettlementReminderNotification(
 export function createProfileService(db: Orm): ProfileService {
   return {
     getMe: async (_input, { principal }) => {
-      if (!principal) throw new AppError('UNAUTHENTICATED', '请先登录', 401);
       const user = await findUser(db, principal.userId);
       if (!user) throw new AppError('UNAUTHENTICATED', '登录已失效，请重新登录', 401);
       return { data: toUserSelf(user) };
     },
     updateProfile: async ({ body }, { principal, requestId }) => {
-      if (!principal) throw new AppError('UNAUTHENTICATED', '请先登录', 401);
       assertValidUsernameCodePoints(body.username);
       const updated = await withTransaction(db, async (tx) => {
         const current = await lockUser(tx, principal.userId);
@@ -116,7 +114,6 @@ export function createProfileService(db: Orm): ProfileService {
       return { data: toUserSelf(updated) };
     },
     updatePreferences: async ({ body }, { principal, requestId }) => {
-      if (!principal) throw new AppError('UNAUTHENTICATED', '请先登录', 401);
       const updated = await withTransaction(db, async (tx) => {
         const current = await lockUser(tx, principal.userId);
         if (!current) throw new AppError('UNAUTHENTICATED', '登录已失效，请重新登录', 401);
@@ -141,7 +138,6 @@ export function createProfileService(db: Orm): ProfileService {
       return { data: { notificationEnabled: updated.notificationEnabled } };
     },
     listNotifications: async ({ query }, { principal }) => {
-      if (!principal) throw new AppError('UNAUTHENTICATED', '请先登录', 401);
       const after = query.cursor ? decodeCursor(query.cursor, notificationCursorSchema) : null;
       return db.transaction(async (tx) => {
         const rows = await findNotifications(tx, {
@@ -164,7 +160,6 @@ export function createProfileService(db: Orm): ProfileService {
       }, READ_ONLY);
     },
     markNotificationRead: async ({ params }, { principal, requestId }) => {
-      if (!principal) throw new AppError('UNAUTHENTICATED', '请先登录', 401);
       const result = await withTransaction(db, async (tx) => {
         const existing = await lockNotification(tx, params.notificationId);
         if (!existing) throw new AppError('NOT_FOUND', '提醒不存在', 404);

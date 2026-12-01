@@ -41,7 +41,7 @@ export async function callOperation<K extends JsonOperation>(
       token,
       body: parsed.data.body,
       idempotencyKey: options.idempotencyKey,
-      ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
+      timeoutMs: options.timeoutMs,
     });
   };
   return (await (endpoint.authenticated

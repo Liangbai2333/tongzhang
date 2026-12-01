@@ -100,24 +100,21 @@ function Preview({
   const ledgerId = ledger.id;
   const { user } = useAuth();
   const client = useQueryClient();
-  const valid = true;
   const write = useIdempotentWrite();
   const [confirmation, setConfirmation] = useState<{ expectedVersion: number } | null>(null);
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<string | null>(null);
   const checkLock = useRef(false);
-  const query = useOnlineQuery(
-    [...settlementsKeys.ledger(user!.id, ledgerId), 'preview'],
-    () => settlementsApi.previewSettlement({ params: { ledgerId }, query: {}, body: undefined }),
-    valid,
+  const query = useOnlineQuery([...settlementsKeys.ledger(user!.id, ledgerId), 'preview'], () =>
+    settlementsApi.previewSettlement({ params: { ledgerId }, query: {}, body: undefined }),
   );
   const [copying, setCopying] = useState(false);
   const locked = useRef(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const loading = valid && blocksContent(query);
+  const loading = blocksContent(query);
   const plan = query.data?.data;
-  const ready = valid && !loading && !query.isError && plan;
+  const ready = !loading && !query.isError && plan;
   const busy = write.busy || checking;
   useEffect(() => {
     const subscription = BackHandler.addEventListener(
@@ -259,16 +256,12 @@ function Preview({
         {!ready ? (
           <RequestState
             loading={loading}
-            title={valid ? '暂时无法读取结算预览' : '账本地址无效'}
+            title="暂时无法读取结算预览"
             description="请检查网络后重试。"
             error={query.error}
-            onRetry={
-              valid
-                ? () => {
-                    void query.refetch();
-                  }
-                : undefined
-            }
+            onRetry={() => {
+              void query.refetch();
+            }}
           />
         ) : (
           <>

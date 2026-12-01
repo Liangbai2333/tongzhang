@@ -53,7 +53,7 @@ const SYSTEM_PROMPT = [
 function extractJsonText(content: string): string {
   const trimmed = content.trim();
   const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
-  return fenced ? fenced[1]!.trim() : trimmed;
+  return fenced ? fenced[1]! : trimmed;
 }
 
 function buildUserContent(request: AiDraftParseRequest) {
@@ -152,10 +152,7 @@ export function createOpenAiCompatibleAiDraftProvider(
       const text =
         typeof rawContent === 'string'
           ? rawContent
-          : rawContent
-              .map((part) => part.text ?? '')
-              .join('')
-              .trim();
+          : rawContent.map((part) => part.text ?? '').join('');
       try {
         return JSON.parse(extractJsonText(text)) as unknown;
       } catch {

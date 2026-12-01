@@ -88,7 +88,7 @@ export function RemindTransferSheet({
   }
 
   async function verifySettlementState() {
-    if (write.busy || checkingLock.current || !mounted.current) return;
+    if (write.busy || checkingLock.current) return;
     checkingLock.current = true;
     setChecking(true);
     setCheckError(null);
@@ -108,10 +108,10 @@ export function RemindTransferSheet({
         '该笔转账仍为待还状态；为保留原请求标识避免重复触发冷却，请点击「手动重试催还」完成确认。',
       );
     } catch (cause) {
-      if (mounted.current) setCheckError(requestErrorMessage(cause));
+      setCheckError(requestErrorMessage(cause));
     } finally {
       checkingLock.current = false;
-      if (mounted.current) setChecking(false);
+      setChecking(false);
     }
   }
 

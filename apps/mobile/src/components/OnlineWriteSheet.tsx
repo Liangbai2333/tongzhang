@@ -53,12 +53,12 @@ export function OnlineWriteSheet({
     onDone();
   }
   async function submit() {
-    if (checkingLock.current || resolved.current || !mounted.current) return;
+    if (checkingLock.current || resolved.current) return;
     const result = await write.submit(payload, send);
     if (result) finish();
   }
   async function verify() {
-    if (write.busy || checkingLock.current || resolved.current || !mounted.current) return;
+    if (write.busy || checkingLock.current || resolved.current) return;
     checkingLock.current = true;
     setChecking(true);
     setCheckError(null);

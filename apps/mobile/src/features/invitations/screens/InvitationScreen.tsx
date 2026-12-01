@@ -49,7 +49,7 @@ export default function InvitationScreen() {
   const creator = ledger?.members.find((member) => member.userId === ledger.creatorUserId);
   async function copyOrShare(share: boolean) {
     if (!invitation || busy) return;
-    if (invitation.expired || Date.parse(invitation.expiresAt) <= Date.now()) {
+    if (expired) {
       setActionError('邀请码已过期，请重置后再邀请');
       return;
     }
