@@ -8,6 +8,7 @@ import {
   normalizeAiDraftOutput,
 } from '../src/modules/expenses/index.js';
 import { AppError } from '../src/http/errors.js';
+import { humanizeWarning } from '../src/modules/expenses/ai-draft-normalizer.js';
 
 const an = '00000000-0000-4000-8000-000000000001';
 const bai = '00000000-0000-4000-8000-000000000002';
@@ -351,6 +352,28 @@ describe('normalizeAiDraftOutput', () => {
       receiptImageId: null,
       warnings: [],
     });
+  });
+});
+
+describe('humanizeWarning', () => {
+  const memberId = '5b659fef-cf86-4e8c-9265-386ce0b91636';
+  const names = new Map([[memberId, '阿杰']]);
+  it('swaps schema names, enum values and member ids for words users know', () => {
+    expect(humanizeWarning('未说明消费日期，occurredOn 留空，请核对', names)).toBe(
+      '未说明消费日期，消费日期留空，请核对',
+    );
+    expect(humanizeWarning(`payerMemberId 推断为 ${memberId}`, names)).toBe('付款人推断为 阿杰');
+    expect(humanizeWarning('category 设为 OTHER，splitMode 设为 EQUAL', names)).toBe(
+      '类别设为 其他，分摊方式设为 均分',
+    );
+    expect(humanizeWarning('00000000-0000-4000-8000-000000000009 不在账本中', names)).toBe(
+      '某位成员 不在账本中',
+    );
+  });
+  it('leaves ordinary Chinese warnings untouched', () => {
+    expect(humanizeWarning('未说明分摊成员，已默认所有成员均摊，请核对。', names)).toBe(
+      '未说明分摊成员，已默认所有成员均摊，请核对。',
+    );
   });
 });
 

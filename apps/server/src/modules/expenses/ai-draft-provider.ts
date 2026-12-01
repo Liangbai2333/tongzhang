@@ -48,6 +48,7 @@ const SYSTEM_PROMPT = [
   '- splits: Array<{ memberId: string, shares?: number, amountYuan?: string }>（仅限给定成员）',
   '- note: string | null（最多 500 字）',
   '- warnings: string[]（若有不确定字段，用简体中文提示用户核对）',
+  'warnings 直接显示给普通用户：只用「消费名称、金额、类别、日期、付款人、分摊成员、分摊方式、备注」等说法和成员昵称，不要出现字段名、英文枚举值或 memberId。',
 ].join('\n');
 
 function extractJsonText(content: string): string {

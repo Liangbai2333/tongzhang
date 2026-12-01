@@ -245,7 +245,48 @@ function normalizeSplits(
   };
 }
 
-function collectWarnings(rawWarnings: unknown, generated: readonly string[]): string[] {
+/** Words users see in place of schema names the model may still echo back. */
+const FIELD_LABELS: Record<string, string> = {
+  title: '消费名称',
+  amountYuan: '金额',
+  amountCents: '金额',
+  category: '类别',
+  occurredOn: '消费日期',
+  payerMemberId: '付款人',
+  splitMode: '分摊方式',
+  splits: '分摊成员',
+  shares: '份数',
+  note: '备注',
+  memberId: '成员',
+  DINING: '餐饮',
+  TRANSPORT: '交通',
+  TICKET: '门票',
+  LODGING: '住宿',
+  SHOPPING: '购物',
+  OTHER: '其他',
+  EQUAL: '均分',
+  SHARES: '按份',
+  AMOUNT: '按金额',
+};
+const FIELD_PATTERN = new RegExp(`\\b(${Object.keys(FIELD_LABELS).join('|')})\\b`, 'g');
+const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+/** Model warnings go straight to users: swap schema names and member ids for plain words. */
+export function humanizeWarning(text: string, names: ReadonlyMap<string, string>): string {
+  return text
+    .replace(UUID_PATTERN, (id) => names.get(id.toLowerCase()) ?? names.get(id) ?? '某位成员')
+    .replace(FIELD_PATTERN, (field) => FIELD_LABELS[field]!)
+    .replace(
+      /(消费日期|金额|类别|付款人|分摊方式|分摊成员|备注|消费名称)\s+(?=[\u4e00-\u9fff])/g,
+      '$1',
+    );
+}
+
+function collectWarnings(
+  rawWarnings: unknown,
+  generated: readonly string[],
+  names: ReadonlyMap<string, string>,
+): string[] {
   const result: string[] = [];
   const seen = new Set<string>();
   const push = (value: string) => {
@@ -257,7 +298,8 @@ function collectWarnings(rawWarnings: unknown, generated: readonly string[]): st
   // Prioritize server-generated degradation warnings so upstream warning floods cannot evict them.
   for (const item of generated) push(item);
   if (Array.isArray(rawWarnings)) {
-    for (const item of rawWarnings) if (typeof item === 'string') push(item);
+    for (const item of rawWarnings)
+      if (typeof item === 'string') push(humanizeWarning(item, names));
   }
   return result;
 }
@@ -310,7 +352,7 @@ export function normalizeAiDraftOutput(
     note,
     // Always preserve the caller's verified receiptImageId; never trust provider-supplied IDs.
     receiptImageId: context.receiptImageId,
-    warnings: collectWarnings(data.warnings, warnings),
+    warnings: collectWarnings(data.warnings, warnings, context.names),
   };
 
   const validated = expenseDraftSchema.safeParse(candidate);
