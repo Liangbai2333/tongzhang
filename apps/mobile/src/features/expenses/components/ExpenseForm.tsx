@@ -20,11 +20,11 @@ import { useReceipt } from '@/features/images/use-receipt';
 import { ReceiptImage } from '@/features/images/components/ReceiptImage';
 import { FigmaAsset } from '@/icons/FigmaAsset';
 import { expenseAssets } from '@/icons/expense-assets';
-import { colors } from '@/theme/tokens';
+import { colors, radius, typeScale } from '@/theme/tokens';
+import { CategoryIcon } from './CategoryIcon';
 import { expensesApi } from '../api';
 import {
   categories,
-  categoryLabel,
   expenseCents,
   expenseWriteConflict,
   splitInput,
@@ -85,7 +85,7 @@ export function ExpenseForm({
     expense?.receiptImageId ?? null,
   );
   const [panel, setPanel] = useState<
-    'category' | 'payer' | 'date' | 'split' | 'receipt' | 'discard' | 'ai-draft' | null
+    'payer' | 'date' | 'split' | 'receipt' | 'discard' | 'ai-draft' | null
   >(null);
   const [draftApplied, setDraftApplied] = useState(false);
   const [draftWarnings, setDraftWarnings] = useState<string[]>([]);
@@ -314,21 +314,41 @@ export function ExpenseForm({
           </>
         }
       >
+        <View style={s.amountCard}>
+          <Text style={expenseStyles.label}>消费金额</Text>
+          <View style={s.amountRow}>
+            <Text style={s.currency}>¥</Text>
+            <TextInput
+              accessibilityLabel="消费金额"
+              placeholder="0.00"
+              value={amount}
+              keyboardType="decimal-pad"
+              editable={!disabled}
+              onChangeText={(value) => {
+                setAmount(value);
+                setError(null);
+              }}
+              style={s.amount}
+            />
+          </View>
+          <Text style={s.hint}>金额须大于 0，最多两位小数</Text>
+        </View>
         {!editing && (
           <View style={s.aiCard}>
-            <View style={ui.between}>
-              <View style={ui.grow}>
-                <Text style={ui.strong}>AI 辅助填写</Text>
-                <Text style={ui.caption}>一句话或收据生成草稿，仅回填表单，需核对后手动保存。</Text>
+            <Touch
+              accessibilityLabel="AI 生成草稿"
+              disabled={disabled}
+              style={s.aiEntry}
+              onPress={() => open('ai-draft')}
+            >
+              <View style={ui.between}>
+                <View style={ui.grow}>
+                  <Text style={s.aiTitle}>AI 辅助填写</Text>
+                  <Text style={ui.caption}>说一句话或拍收据，自动填好表单</Text>
+                </View>
+                <Text style={s.aiAction}>生成草稿</Text>
               </View>
-              <Button
-                compact
-                title="AI 生成草稿"
-                variant="secondary"
-                disabled={disabled}
-                onPress={() => open('ai-draft')}
-              />
-            </View>
+            </Touch>
             {draftApplied && (
               <View style={s.draftNotice}>
                 <View style={s.draftNoticeHeader}>
@@ -356,25 +376,6 @@ export function ExpenseForm({
             )}
           </View>
         )}
-        <View style={s.amountCard}>
-          <Text style={expenseStyles.label}>消费金额</Text>
-          <View style={s.amountRow}>
-            <Text style={s.currency}>¥</Text>
-            <TextInput
-              accessibilityLabel="消费金额"
-              placeholder="0.00"
-              value={amount}
-              keyboardType="decimal-pad"
-              editable={!disabled}
-              onChangeText={(value) => {
-                setAmount(value);
-                setError(null);
-              }}
-              style={s.amount}
-            />
-          </View>
-          <Text style={s.hint}>金额须大于 0，最多两位小数</Text>
-        </View>
         <Field
           label="消费名称"
           value={title}
@@ -385,10 +386,31 @@ export function ExpenseForm({
           trailingIcon={expenseAssets.edit}
           variant="compact"
         />
-        <View style={expenseStyles.infoCard}>
-          <ExpenseRow label="消费类别" disabled={disabled} onPress={() => open('category')}>
-            <Text style={ui.strong}>{categoryLabel(category)}</Text>
-          </ExpenseRow>
+        <View style={s.categoryCard}>
+          <Text style={expenseStyles.label}>消费类别</Text>
+          <View style={s.categoryGrid} accessibilityRole="radiogroup">
+            {categories.map((c) => {
+              const selected = category === c.value;
+              return (
+                <Touch
+                  key={c.value}
+                  accessibilityRole="radio"
+                  accessibilityLabel={c.label}
+                  accessibilityState={{ selected }}
+                  disabled={disabled}
+                  style={[s.categoryOption, selected && s.categorySelected]}
+                  onPress={() => setCategory(c.value)}
+                >
+                  <View style={s.categoryInner}>
+                    <CategoryIcon category={c.value} />
+                    <Text style={[s.categoryLabel, selected && s.categoryLabelSelected]}>
+                      {c.label}
+                    </Text>
+                  </View>
+                </Touch>
+              );
+            })}
+          </View>
         </View>
         <View style={expenseStyles.infoCard}>
           <ExpenseRow label="付款人" disabled={disabled} onPress={() => open('payer')}>
@@ -495,17 +517,6 @@ export function ExpenseForm({
           )}
         </View>
         <ChoiceSheet
-          visible={panel === 'category'}
-          title="选择消费类别"
-          value={category}
-          options={categories}
-          onSelect={(value) => {
-            setCategory(value as Category);
-            setPanel(null);
-          }}
-          onClose={() => setPanel(null)}
-        />
-        <ChoiceSheet
           visible={panel === 'payer'}
           title="谁付的钱？"
           value={payer}
@@ -598,13 +609,22 @@ export function ExpenseForm({
 }
 
 const s = StyleSheet.create({
-  aiCard: {
-    backgroundColor: colors.primarySoft,
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 8,
+  aiCard: { backgroundColor: colors.primarySoft, borderRadius: radius.lg, gap: 8 },
+  aiEntry: { minHeight: 56, paddingHorizontal: 16, paddingVertical: 10, justifyContent: 'center' },
+  aiTitle: { ...typeScale.subhead, fontWeight: '600', color: colors.text },
+  aiAction: { ...typeScale.subhead, fontWeight: '600', color: colors.warning },
+  categoryCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: 16,
+    gap: 12,
   },
+  categoryGrid: { flexDirection: 'row', gap: 2 },
+  categoryOption: { flex: 1, borderRadius: radius.sm },
+  categoryInner: { alignItems: 'center', gap: 4, paddingVertical: 8 },
+  categorySelected: { backgroundColor: colors.primarySoft },
+  categoryLabel: { ...typeScale.caption, color: colors.muted },
+  categoryLabelSelected: { color: colors.text, fontWeight: '600' },
   draftNotice: {
     backgroundColor: colors.surface,
     borderRadius: 14,
@@ -634,14 +654,13 @@ const s = StyleSheet.create({
   },
   amountCard: {
     backgroundColor: colors.surface,
-    borderRadius: 24,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    gap: 3,
-    boxShadow: '0px 4px 8px rgba(0,0,0,0.05)',
+    borderRadius: radius.xl,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    gap: 4,
   },
   amountRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
-  currency: { fontSize: 32, lineHeight: 40, fontWeight: '700', color: colors.text },
+  currency: { ...typeScale.display, color: colors.text },
   amount: {
     flex: 1,
     minWidth: 0,
@@ -651,7 +670,7 @@ const s = StyleSheet.create({
     padding: 0,
     color: colors.text,
   },
-  hint: { fontSize: 11, lineHeight: 16, color: colors.muted },
+  hint: { ...typeScale.caption, color: colors.muted },
   splitBadge: {
     fontSize: 13,
     fontWeight: '700',

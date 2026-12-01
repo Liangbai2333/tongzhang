@@ -5,16 +5,9 @@ import { formatYuan } from '@tongzhang/domain';
 import { ui } from '@/components/Screen';
 import { categoryLabel } from '@/features/expenses/presentation';
 import { netAmount, netColor, yuan } from '@/features/ledgers/presentation';
-import { colors } from '@/theme/tokens';
+import { categoryColors, colors } from '@/theme/tokens';
 
-export const CATEGORY_CHART_COLORS: Record<Category, string> = {
-  DINING: '#F4A62A',
-  TRANSPORT: '#4A90B8',
-  TICKET: '#236B52',
-  LODGING: '#8B6BB8',
-  SHOPPING: '#D96B52',
-  OTHER: '#8C857B',
-};
+export const CATEGORY_CHART_COLORS: Record<Category, string> = categoryColors;
 
 /** Exact integer-scaled ratio in [0, 1]; never divides by zero or produces NaN. */
 export function centsRatio(partCents: string, totalCents: bigint): number {

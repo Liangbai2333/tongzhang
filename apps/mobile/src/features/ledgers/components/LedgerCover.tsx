@@ -3,22 +3,25 @@ import { StyleSheet, Text, View } from 'react-native';
 import { FigmaAsset } from '@/icons/FigmaAsset';
 import { ledgerAssets } from '@/icons/ledger-assets';
 import { ui } from '@/components/Screen';
-import { colors } from '@/theme/tokens';
+import { colors, radius } from '@/theme/tokens';
 import { covers, type CoverKey } from '../presentation';
 
 export function LedgerCover({
   coverKey,
   imageId,
   preview = false,
+  size = 36,
 }: {
   coverKey: CoverKey | null;
   imageId?: string | null;
   preview?: boolean;
+  /** Tile edge for list use; larger tiles sit on the cover-coloured card, so they turn white. */
+  size?: 36 | 48;
 }) {
   if (imageId)
     return (
-      <View style={{ width: preview ? '100%' : 36, borderRadius: 12, overflow: 'hidden' }}>
-        <AuthorizedImage imageId={imageId} label="账本封面" height={preview ? 180 : 36} />
+      <View style={{ width: preview ? '100%' : size, borderRadius: radius.sm, overflow: 'hidden' }}>
+        <AuthorizedImage imageId={imageId} label="账本封面" height={preview ? 180 : size} />
       </View>
     );
   const cover = covers[coverKey ?? 'plain'];
@@ -32,7 +35,7 @@ export function LedgerCover({
           : ledgerAssets.ledger;
   if (!preview)
     return (
-      <View style={styles.tile}>
+      <View style={[styles.tile, size === 48 && styles.largeTile]}>
         <FigmaAsset asset={asset} />
       </View>
     );
@@ -56,11 +59,12 @@ const styles = StyleSheet.create({
   tile: {
     width: 36,
     height: 36,
-    borderRadius: 12,
+    borderRadius: radius.sm,
     backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  largeTile: { width: 48, height: 48, borderRadius: radius.sm, backgroundColor: colors.surface },
   preview: {
     borderWidth: 2,
     borderColor: colors.primary,

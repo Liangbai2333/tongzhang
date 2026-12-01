@@ -3,47 +3,34 @@ import { StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { blocksContent } from '@/lib/use-online-query';
-import { expenseListQuerySchema, type Category, type EndpointInput } from '@tongzhang/contracts';
+import { expenseListQuerySchema, type EndpointInput } from '@tongzhang/contracts';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { Touch } from '@/components/Touch';
 import { Sheet } from '@/components/Sheet';
 import { EmptyState, InlineError, RequestState, requestErrorMessage } from '@/components/Feedback';
 import { ui } from '@/components/Screen';
-import { colors } from '@/theme/tokens';
+import { colors, radius, typeScale } from '@/theme/tokens';
 import { FigmaAsset } from '@/icons/FigmaAsset';
 import { expenseAssets } from '@/icons/expense-assets';
 import { yuan } from '@/features/ledgers/presentation';
 import { expensesApi } from '../api';
 import { expensesKeys } from '../query-keys';
-import { categories, categoryLabel, type Ledger } from '../presentation';
+import { categories, type Ledger } from '../presentation';
+import { CategoryIcon } from './CategoryIcon';
 type Filter = Omit<EndpointInput<'listExpenses'>['query'], 'cursor' | 'limit'>;
-export function CategoryIcon({
-  category,
-  detail = false,
-}: {
-  category: Category;
-  detail?: boolean;
-}) {
-  const asset =
-    category === 'DINING'
-      ? detail
-        ? expenseAssets.diningDetail
-        : expenseAssets.dining
-      : category === 'TICKET'
-        ? expenseAssets.ticket
-        : category === 'TRANSPORT'
-          ? expenseAssets.transport
-          : undefined;
-  return (
-    <View style={s.icon}>
-      {asset ? (
-        <FigmaAsset asset={asset} />
-      ) : (
-        <Text style={ui.caption}>{categoryLabel(category)}</Text>
-      )}
-    </View>
-  );
+/** "今天" / "昨天" / "11月28日 周六", from the expense's local calendar date. */
+function dayLabel(date: string) {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  const day = new Date(y, m - 1, d);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const diff = Math.round((today.getTime() - day.getTime()) / 86_400_000);
+  if (diff === 0) return '今天';
+  if (diff === 1) return '昨天';
+  const weekday = '日一二三四五六'[day.getDay()];
+  const year = y === today.getFullYear() ? '' : `${y}年`;
+  return `${year}${m}月${d}日 周${weekday}`;
 }
 export function ExpenseList({
   ledger,
@@ -103,21 +90,30 @@ export function ExpenseList({
     ).values(),
   ];
   const filtered = Object.values(filter).some(Boolean);
+  // Rows arrive newest date first, so equal dates are always adjacent.
+  const days: { date: string; rows: typeof rows }[] = [];
+  for (const row of rows) {
+    const last = days.at(-1);
+    if (last?.date === row.occurredOn) last.rows.push(row);
+    else days.push({ date: row.occurredOn, rows: [row] });
+  }
   return (
     <View style={{ gap: 12 }}>
       <View style={ui.between}>
         <Text style={ui.heading}>消费流水</Text>
-        <Button
-          compact
-          title={filtered ? '已筛选' : '筛选'}
-          variant="secondary"
+        <Touch
+          accessibilityLabel={filtered ? '已筛选' : '筛选'}
+          hitSlop={6}
+          style={[s.filterChip, filtered && { backgroundColor: colors.primarySoft }]}
           onPress={() => {
             setDraft(filter);
             setRange(Boolean(filter.from || filter.to));
             setError(null);
             setFilterOpen(true);
           }}
-        />
+        >
+          <Text style={s.filterText}>{filtered ? '已筛选' : '筛选'}</Text>
+        </Touch>
       </View>
       {loading || failed ? (
         <RequestState
@@ -139,32 +135,37 @@ export function ExpenseList({
               }
             />
           ) : (
-            <View style={s.list}>
-              {rows.map((expense, i) => (
-                <Touch
-                  key={expense.id}
-                  accessibilityLabel={`查看消费 ${expense.title}`}
-                  style={[s.expense, i > 0 && s.border]}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/ledgers/[ledgerId]/expenses/[expenseId]',
-                      params: { ledgerId: ledger.id, expenseId: expense.id },
-                    })
-                  }
-                >
-                  <View style={ui.row}>
-                    <CategoryIcon category={expense.category} />
-                    <View style={ui.grow}>
-                      <Text style={ui.strong}>{expense.title}</Text>
-                      <Text style={ui.caption}>
-                        {expense.payerName} 付款 · {expense.occurredOn}
-                      </Text>
-                    </View>
-                    <Text style={ui.strong}>{yuan(expense.amountCents)}</Text>
-                  </View>
-                </Touch>
-              ))}
-            </View>
+            days.map((day) => (
+              <View key={day.date} style={s.day}>
+                <Text style={s.dayLabel}>{dayLabel(day.date)}</Text>
+                <View style={s.list}>
+                  {day.rows.map((expense, i) => (
+                    <Touch
+                      key={expense.id}
+                      accessibilityLabel={`查看消费 ${expense.title}`}
+                      style={[s.expense, i > 0 && s.border]}
+                      onPress={() =>
+                        router.push({
+                          pathname: '/ledgers/[ledgerId]/expenses/[expenseId]',
+                          params: { ledgerId: ledger.id, expenseId: expense.id },
+                        })
+                      }
+                    >
+                      <View style={ui.row}>
+                        <CategoryIcon category={expense.category} />
+                        <View style={ui.grow}>
+                          <Text style={ui.strong} numberOfLines={1}>
+                            {expense.title}
+                          </Text>
+                          <Text style={ui.caption}>{expense.payerName} 付款</Text>
+                        </View>
+                        <Text style={s.amount}>{yuan(expense.amountCents)}</Text>
+                      </View>
+                    </Touch>
+                  ))}
+                </View>
+              </View>
+            ))
           )}
           {query.isFetchNextPageError && <InlineError message={requestErrorMessage(query.error)} />}
           {query.hasNextPage && (
@@ -298,16 +299,24 @@ export function ExpenseList({
   );
 }
 const s = StyleSheet.create({
-  icon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
+  filterChip: {
+    minHeight: 32,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+    backgroundColor: colors.surface,
     justifyContent: 'center',
   },
-  list: { backgroundColor: colors.surface, borderRadius: 20, paddingHorizontal: 16 },
-  expense: { minHeight: 76, paddingVertical: 16, justifyContent: 'center' },
+  filterText: { ...typeScale.subhead, color: colors.text },
+  day: { gap: 8 },
+  dayLabel: { ...typeScale.caption, color: colors.muted, paddingHorizontal: 4 },
+  list: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingHorizontal: 16 },
+  expense: { minHeight: 68, paddingVertical: 14, justifyContent: 'center' },
+  amount: {
+    ...typeScale.body,
+    fontWeight: '600',
+    color: colors.text,
+    fontVariant: ['tabular-nums'],
+  },
   border: { borderTopWidth: 1, borderColor: colors.border },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   dateChoice: { minHeight: 52, borderRadius: 16, paddingHorizontal: 16, justifyContent: 'center' },

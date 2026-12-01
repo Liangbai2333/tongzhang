@@ -227,7 +227,7 @@ describe('ledger pages with isolated API callbacks (no database/native claim)', 
     const client = await show(<LedgerListScreen />);
     await screen.findByText('还没有账本');
     // Toggling to history inside the list keeps route params synced so a later tab navigation back to current works.
-    await userEvent.press(screen.getByRole('button', { name: '已归档账本' }));
+    await userEvent.press(screen.getByRole('tab', { name: '已归档账本' }));
     expect(router.setParams).toHaveBeenCalledWith({ view: 'archived' });
     await screen.findByText('还没有已归档账本');
     mockParams.view = 'current';
@@ -255,10 +255,10 @@ describe('ledger pages with isolated API callbacks (no database/native claim)', 
       data: [{ ...summary, status: 'SETTLED', archivedAt: summary.createdAt }],
       page: { nextCursor: null },
     });
-    await userEvent.press(screen.getByRole('button', { name: '已归档账本' }));
+    await userEvent.press(screen.getByRole('tab', { name: '已归档账本' }));
     await screen.findByText('鼓山一日');
     expect(list.mock.calls.at(-1)?.[0].query.archived).toBe('true');
-    await userEvent.press(screen.getByRole('button', { name: '返回当前账本' }));
+    await userEvent.press(screen.getByRole('tab', { name: '当前账本' }));
     await screen.findByText('还没有账本');
     expect(router.setParams).toHaveBeenCalledWith({ view: 'current' });
     expect(list.mock.calls.at(-1)?.[0].query.archived).toBe('false');
@@ -270,7 +270,7 @@ describe('ledger pages with isolated API callbacks (no database/native claim)', 
       data: [{ ...summary, status: 'SETTLED', archivedAt: summary.createdAt }],
       page: { nextCursor: 'history-cursor' },
     });
-    await userEvent.press(screen.getByRole('button', { name: '已归档账本' }));
+    await userEvent.press(screen.getByRole('tab', { name: '已归档账本' }));
     await screen.findByText('鼓山一日');
     list.mockResolvedValueOnce({
       data: [
@@ -296,7 +296,7 @@ describe('ledger pages with isolated API callbacks (no database/native claim)', 
   it('shows an online empty history instead of the current-list empty copy', async () => {
     await show(<LedgerListScreen />);
     await screen.findByText('还没有账本');
-    await userEvent.press(screen.getByRole('button', { name: '已归档账本' }));
+    await userEvent.press(screen.getByRole('tab', { name: '已归档账本' }));
     await screen.findByText('还没有已归档账本');
     expect(screen.queryByText('还没有账本')).toBeNull();
     expect(list.mock.calls.at(-1)?.[0].query.archived).toBe('true');

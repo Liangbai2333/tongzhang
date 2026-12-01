@@ -1,11 +1,11 @@
 import { formatYuan } from '@tongzhang/domain';
-import { colors } from '@/theme/tokens';
+import { colors, coverColors } from '@/theme/tokens';
 
 export const covers = {
-  mountain: { label: '山野出游', color: '#DDF3E8' },
-  dining: { label: '好友聚餐', color: '#FFE4DA' },
-  city: { label: '城市漫步', color: '#DFF0FA' },
-  plain: { label: '简约日常', color: '#FFF1D6' },
+  mountain: { label: '山野出游', color: coverColors.mountain },
+  dining: { label: '好友聚餐', color: coverColors.dining },
+  city: { label: '城市漫步', color: coverColors.city },
+  plain: { label: '简约日常', color: coverColors.plain },
 } as const;
 export type CoverKey = keyof typeof covers;
 export const statusLabels = { ACTIVE: '进行中', SETTLING: '结算中', SETTLED: '已结清' } as const;

@@ -9,7 +9,8 @@ import { Button } from '@/components/Button';
 import { Touch } from '@/components/Touch';
 import { FigmaAsset } from '@/icons/FigmaAsset';
 import { ledgerAssets } from '@/icons/ledger-assets';
-import { colors } from '@/theme/tokens';
+import { colors, coverColors, radius, typeScale } from '@/theme/tokens';
+import Svg, { Path } from 'react-native-svg';
 import { ExpenseList } from '@/features/expenses/components/ExpenseList';
 import { expenseAssets } from '@/icons/expense-assets';
 import { LedgerMembersSheet } from '../components/LedgerMembersSheet';
@@ -146,52 +147,64 @@ function LedgerPage({ ledgerId }: { ledgerId: string }) {
               onInvite={ledger.creatorUserId === user!.id ? invite : undefined}
             />
           ) : (
-            <>
+            <View
+              style={[
+                styles.hero,
+                {
+                  backgroundColor: ledger.coverImageId
+                    ? colors.surface
+                    : coverColors[ledger.coverKey ?? 'plain'],
+                },
+              ]}
+            >
               <View style={ui.between}>
                 <Touch
                   accessibilityLabel="打开账本成员"
-                  style={{
-                    flex: 1,
-                    backgroundColor: colors.surface,
-                    paddingHorizontal: 16,
-                    minHeight: 44,
-                    borderRadius: 22,
-                    justifyContent: 'center',
-                  }}
+                  style={styles.membersPill}
                   onPress={() => setMembers(true)}
                 >
-                  <View style={ui.between}>
-                    <View style={ui.row}>
-                      <FigmaAsset asset={expenseAssets.members} />
-                      <Text style={ui.body}>成员 · {ledger.memberCount} 人</Text>
-                    </View>
+                  <View style={styles.pillRow}>
+                    <FigmaAsset asset={expenseAssets.members} />
+                    <Text style={styles.pillText}>{ledger.memberCount} 位成员</Text>
                     <FigmaAsset asset={expenseAssets.memberChevron} />
                   </View>
                 </Touch>
-                <Text style={ui.caption}>{statusLabels[ledger.status]}</Text>
-              </View>
-              <View style={styles.summary}>
-                <Text style={ui.caption}>总支出</Text>
-                <Text style={ui.amount}>{yuan(ledger.expenseTotalCents)}</Text>
-                <View style={ui.divider} />
-                <View style={[ui.row, { alignItems: 'flex-start' }]}>
-                  <View style={ui.grow}>
-                    <Text style={ui.caption}>我付了</Text>
-                    <Text style={ui.strong}>{yuan(ledger.myPaidCents)}</Text>
-                  </View>
-                  <View style={ui.grow}>
-                    <Text style={ui.caption}>我应摊</Text>
-                    <Text style={ui.strong}>{yuan(ledger.mySharedCents)}</Text>
-                  </View>
-                  <View style={ui.grow}>
-                    <Text style={ui.caption}>{netLabel(ledger.myRemainingNetCents)}</Text>
-                    <Text style={[ui.strong, { color: netColor(ledger.myRemainingNetCents) }]}>
-                      {netAmount(ledger.myRemainingNetCents)}
-                    </Text>
-                  </View>
+                <View style={styles.statusChip}>
+                  <Text style={styles.pillText}>{statusLabels[ledger.status]}</Text>
                 </View>
               </View>
-            </>
+              <View style={styles.net}>
+                <Text style={ui.caption}>
+                  {BigInt(ledger.myRemainingNetCents) === 0n
+                    ? '我的账目'
+                    : netLabel(ledger.myRemainingNetCents)}
+                </Text>
+                <Text
+                  style={[
+                    ui.amount,
+                    BigInt(ledger.myRemainingNetCents) !== 0n && {
+                      color: netColor(ledger.myRemainingNetCents),
+                    },
+                  ]}
+                >
+                  {netAmount(ledger.myRemainingNetCents)}
+                </Text>
+              </View>
+              <View style={styles.stats}>
+                {(
+                  [
+                    ['总支出', ledger.expenseTotalCents],
+                    ['我付了', ledger.myPaidCents],
+                    ['我应摊', ledger.mySharedCents],
+                  ] as const
+                ).map(([label, cents]) => (
+                  <View key={label} style={ui.grow}>
+                    <Text style={ui.caption}>{label}</Text>
+                    <Text style={styles.statValue}>{yuan(cents)}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
           )}
           <View style={styles.actions}>
             <Button
@@ -211,6 +224,7 @@ function LedgerPage({ ledgerId }: { ledgerId: string }) {
               style={ui.grow}
               title="支出统计"
               variant="secondary"
+              icon={<StatsGlyph />}
               onPress={() =>
                 router.push({ pathname: '/ledgers/[ledgerId]/statistics', params: { ledgerId } })
               }
@@ -275,13 +289,49 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   archive: { marginLeft: 'auto', minHeight: 36 },
-  summary: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 20,
-    padding: 20,
+  hero: { borderRadius: radius.xl, padding: 16, gap: 16 },
+  pillRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  membersPill: {
+    justifyContent: 'center',
+    minHeight: 36,
+    paddingHorizontal: 12,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.7)',
+  },
+  statusChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.sm,
+    backgroundColor: 'rgba(255,255,255,0.7)',
+  },
+  pillText: { ...typeScale.subhead, color: colors.text },
+  net: { gap: 2, paddingHorizontal: 4 },
+  stats: {
+    flexDirection: 'row',
     gap: 12,
+    padding: 14,
+    borderRadius: radius.lg,
+    backgroundColor: 'rgba(255,255,255,0.7)',
+  },
+  statValue: {
+    ...typeScale.body,
+    fontWeight: '600',
+    color: colors.text,
+    fontVariant: ['tabular-nums'],
   },
   actions: { flexDirection: 'row', gap: 8 },
 });
+/** Bar-chart glyph matching the 16px Figma action icons. */
+function StatsGlyph() {
+  return (
+    <Svg width={16} height={16} viewBox="0 0 16 16">
+      <Path
+        d="M2.5 13.5h11M4.5 11V8M8 11V4.5M11.5 11V6.5"
+        stroke={colors.text}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        fill="none"
+      />
+    </Svg>
+  );
+}

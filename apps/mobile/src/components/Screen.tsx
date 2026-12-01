@@ -13,7 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useIsFocused } from 'expo-router';
 import { FigmaAsset, figmaAssets } from '@/icons/FigmaAsset';
-import { colors } from '@/theme/tokens';
+import { colors, radius, typeScale } from '@/theme/tokens';
 import { Touch } from './Touch';
 
 export function Screen({
@@ -147,21 +147,15 @@ export const ui = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   grow: { flex: 1, minWidth: 0 },
-  card: { backgroundColor: colors.surface, borderRadius: 20, padding: 20, gap: 12 },
+  card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: 20, gap: 12 },
   bordered: { borderWidth: 1, borderColor: colors.border },
-  title: { fontSize: 24, lineHeight: 34, fontWeight: '700', color: colors.text },
-  heading: { fontSize: 18, lineHeight: 27, fontWeight: '700', color: colors.text },
-  body: { fontSize: 15, lineHeight: 23, color: colors.text },
-  strong: { fontSize: 15, lineHeight: 23, color: colors.text, fontWeight: '600' },
-  caption: { fontSize: 12, lineHeight: 18, color: colors.muted },
-  muted: { fontSize: 14, lineHeight: 22, color: colors.muted },
-  amount: {
-    fontSize: 36,
-    lineHeight: 48,
-    fontWeight: '700',
-    color: colors.text,
-    fontVariant: ['tabular-nums'],
-  },
+  title: { ...typeScale.title, color: colors.text },
+  heading: { ...typeScale.heading, color: colors.text },
+  body: { ...typeScale.body, color: colors.text },
+  strong: { ...typeScale.body, color: colors.text, fontWeight: '600' },
+  caption: { ...typeScale.caption, color: colors.muted },
+  muted: { ...typeScale.subhead, color: colors.muted },
+  amount: { ...typeScale.display, color: colors.text },
   divider: { height: 1, backgroundColor: colors.border },
   gap: { gap: 12 },
 });
@@ -174,7 +168,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  title: { flex: 1, fontSize: 18, fontWeight: '700', color: colors.text },
+  title: { flex: 1, ...typeScale.heading, fontWeight: '700', color: colors.text },
   back: {
     minWidth: 44,
     minHeight: 44,

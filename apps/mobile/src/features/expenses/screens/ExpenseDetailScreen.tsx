@@ -18,7 +18,7 @@ import { ReceiptImage } from '@/features/images/components/ReceiptImage';
 import { expensesApi } from '../api';
 import { expensesKeys } from '../query-keys';
 import { categoryLabel, expenseWriteConflict, splitLabels } from '../presentation';
-import { CategoryIcon } from '../components/ExpenseList';
+import { CategoryIcon } from '../components/CategoryIcon';
 import { ExpenseForm } from '../components/ExpenseForm';
 import { MemberAvatar, expenseStyles } from '../components/ExpenseUI';
 
@@ -193,7 +193,7 @@ export default function ExpenseDetailScreen() {
           <>
             <View style={[expenseStyles.card, s.hero]}>
               <View style={ui.row}>
-                <CategoryIcon category={expense.category} detail />
+                <CategoryIcon category={expense.category} size={48} />
                 <Text style={ui.strong}>
                   {categoryLabel(expense.category)} · {splitLabels[expense.splitMode]}
                 </Text>

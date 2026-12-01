@@ -19,7 +19,7 @@ import { yuan } from '@/features/ledgers/presentation';
 import { MemberAvatar } from '@/features/expenses/components/ExpenseUI';
 import { FigmaAsset } from '@/icons/FigmaAsset';
 import { expenseAssets } from '@/icons/expense-assets';
-import { colors } from '@/theme/tokens';
+import { colors, radius, typeScale } from '@/theme/tokens';
 import { settlementsApi } from '../api';
 import { settlementsKeys } from '../query-keys';
 type Ledger = EndpointOutput<'getLedger'>['data'];
@@ -165,7 +165,6 @@ function Preview({
       setChecking(false);
     }
   }
-  const longNames = (plan?.members ?? []).some((m) => Array.from(m.username).length > 10);
   const member = (id: string) => plan?.members.find((m) => m.memberId === id);
   async function copy() {
     if (!ready || locked.current) return;
@@ -267,9 +266,7 @@ function Preview({
           <>
             <View style={s.hero}>
               <Text style={ui.caption}>待转账总额</Text>
-              <Text style={[ui.amount, { fontSize: 28, lineHeight: 41 }]}>
-                {yuan(plan.transferTotalCents)}
-              </Text>
+              <Text style={ui.amount}>{yuan(plan.transferTotalCents)}</Text>
               <View style={ui.row}>
                 <View style={ui.grow}>
                   <Text style={ui.caption}>账本总支出</Text>
@@ -291,70 +288,41 @@ function Preview({
             {plan.transfers.map((t) => {
               const payer = member(t.payerMemberId);
               const payee = member(t.payeeMemberId);
+              const party = (id: string, name: string | undefined, role: string) => (
+                <View style={s.party}>
+                  <MemberAvatar
+                    name={name ?? '?'}
+                    index={Math.max(
+                      0,
+                      plan.members.findIndex((m) => m.memberId === id),
+                    )}
+                    size={48}
+                  />
+                  <Text style={s.partyName} numberOfLines={2}>
+                    {name ?? '未知成员'}
+                  </Text>
+                  <Text style={ui.caption}>{role}</Text>
+                </View>
+              );
               return (
                 <View key={t.sequence} style={s.transfer}>
-                  <View
-                    style={[
-                      ui.row,
-                      ui.grow,
-                      { gap: 8 },
-                      longNames && { flexDirection: 'column', alignItems: 'center' },
-                    ]}
-                  >
-                    <MemberAvatar
-                      name={payer?.username ?? '?'}
-                      index={Math.max(
-                        0,
-                        plan.members.findIndex((m) => m.memberId === t.payerMemberId),
-                      )}
-                      size={40}
-                    />
-                    <View style={longNames ? { alignItems: 'center', width: '100%' } : ui.grow}>
-                      <Text style={ui.caption}>付款人</Text>
-                      <Text
-                        style={[
-                          ui.strong,
-                          longNames && { textAlign: 'center', fontSize: 13, lineHeight: 19 },
-                        ]}
-                      >
-                        {payer?.username ?? '未知成员'}
-                      </Text>
+                  <View style={s.parties}>
+                    {party(t.payerMemberId, payer?.username, '付款人')}
+                    <View style={s.flow}>
+                      <View style={s.flowLine} />
+                      <View style={s.flowArrow}>
+                        <FigmaAsset
+                          asset={expenseAssets.arrow}
+                          style={{ transform: [{ rotate: '180deg' }, { scaleY: -1 }] }}
+                        />
+                      </View>
+                      <View style={s.flowLine} />
                     </View>
+                    {party(t.payeeMemberId, payee?.username, '收款人')}
                   </View>
-                  <View style={s.amount}>
+                  <View style={s.transferAmount}>
+                    <Text style={ui.caption}>转账金额</Text>
                     <Text style={s.amountText}>{yuan(t.amountCents)}</Text>
-                    <FigmaAsset
-                      asset={expenseAssets.arrow}
-                      style={{ transform: [{ rotate: '180deg' }, { scaleY: -1 }] }}
-                    />
-                  </View>
-                  <View
-                    style={[
-                      ui.row,
-                      ui.grow,
-                      { gap: 8 },
-                      longNames && { flexDirection: 'column', alignItems: 'center' },
-                    ]}
-                  >
-                    <MemberAvatar
-                      name={payee?.username ?? '?'}
-                      index={Math.max(
-                        0,
-                        plan.members.findIndex((m) => m.memberId === t.payeeMemberId),
-                      )}
-                      size={40}
-                    />
-                    <View style={longNames ? { alignItems: 'center', width: '100%' } : ui.grow}>
-                      <Text style={ui.caption}>收款人</Text>
-                      <Text
-                        style={[
-                          ui.strong,
-                          longNames && { textAlign: 'center', fontSize: 13, lineHeight: 19 },
-                        ]}
-                      >
-                        {payee?.username ?? '未知成员'}
-                      </Text>
-                    </View>
                   </View>
                 </View>
               );
@@ -435,36 +403,30 @@ function Preview({
 }
 const s = StyleSheet.create({
   summary: { backgroundColor: colors.background, borderRadius: 12, padding: 16, gap: 8 },
-  hero: {
-    backgroundColor: colors.surface,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 20,
-    gap: 12,
+  hero: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: 20, gap: 12 },
+  transfer: { backgroundColor: colors.surface, borderRadius: radius.xl, overflow: 'hidden' },
+  parties: { flexDirection: 'row', alignItems: 'flex-start', padding: 20, gap: 8 },
+  party: { flex: 1, alignItems: 'center', gap: 4 },
+  partyName: { ...typeScale.body, fontWeight: '600', color: colors.text, textAlign: 'center' },
+  flow: { flexDirection: 'row', alignItems: 'center', width: 72, height: 48 },
+  flowLine: { flex: 1, height: 2, borderRadius: 1, backgroundColor: colors.primary },
+  flowArrow: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  transfer: {
-    backgroundColor: colors.surface,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 16,
-    paddingVertical: 20,
+  transferAmount: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-  },
-  amount: { alignItems: 'center', gap: 4 },
-  amountText: {
-    fontSize: 18,
-    lineHeight: 26,
-    fontWeight: '700',
-    color: colors.warning,
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 14,
     backgroundColor: colors.primarySoft,
-    borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
   },
+  amountText: { ...typeScale.title, color: colors.warning, fontVariant: ['tabular-nums'] },
   notice: {
     backgroundColor: colors.primarySoft,
     borderRadius: 20,
